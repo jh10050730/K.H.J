@@ -1,3 +1,4 @@
+
 #include <stdio.h>
 #include <math.h>
 
@@ -5,60 +6,45 @@
 #include "freertos/task.h"
 
 #include "esp_log.h"
+#include "esp_err.h"
+#include "esp_rom_sys.h"
 #include "esp_adc/adc_oneshot.h"
 
-
-// 로그에서 어떤 부분에서 출력된 메시지인지 구분하기 위한 TAG
-static const char TAG[] = "SCT013";
-
+// 로그 태그
+static const char *TAG = "CURRENT";
 
 // ADC 설정
-#define CURRENT_ADC_CHANNEL       ADC_CHANNEL_6
-#define SAMPLE_COUNT              1000
+#define CURRENT_ADC_CHANNEL ADC_CHANNEL_6
+#define SAMPLE_COUNT 1000
 
-// ADC 계산에 사용하는 값
-#define ADC_MAX_VALUE             4095.0
-#define ADC_REFERENCE_VOLTAGE     3.3
+// 근사 전압 환산 상수
+#define ADC_MAX_VALUE 4095.0
+#define ADC_REFERENCE_VOLTAGE 3.3
 
-// SCT-013-030 : 30A / 1V
-#define CURRENT_PER_VOLT          30.0
-
+// SCT-013-030 정격: 30A / 1V
+#define CURRENT_PER_VOLT 30.0
 
 void app_main(void)
 {
-    // ADC 관련 변수
     adc_oneshot_unit_handle_t adc_handle;
-    adc_oneshot_unit_init_cfg_t init_config = {0};
-    adc_oneshot_chan_cfg_t channel_config = {0};
 
-    // 계산에 사용하는 변수
-    double sum;
-    double sum_square;
-    double mean;
-    double variance;
-
-    // 측정 결과
-    double adc_rms;
-    double voltage_rms;
-    double current_rms;
-
-    // ADC 원본값과 반복문 변수
-    int raw;
-    int i;
-
-
-    // ADC Unit 설정
-    init_config.unit_id = ADC_UNIT_1;
-    init_config.ulp_mode = ADC_ULP_MODE_DISABLE;
+    // 1. ADC 유닛 초기화
+    adc_oneshot_unit_init_cfg_t init_config = {
+        .unit_id = ADC_UNIT_1,
+    };
 
     ESP_ERROR_CHECK(
-        adc_oneshot_new_unit(&init_config, &adc_handle)
+        adc_oneshot_new_unit(
+            &init_config,
+            &adc_handle
+        )
     );
 
-
-    // ADC Channel 설정
-    channel_config.bitwidth = ADC_BITWIDTH_DEFAULT;
-    channel_config.atten = ADC_ATTEN_DB_12;
+    // 2. ADC 채널 설정
+    adc_oneshot_chan_cfg_t channel_config = {
+        .bitwidth = ADC_BITWIDTH_12,
+        .atten = ADC_ATTEN_DB_12,
+    };
 
     ESP_ERROR_CHECK(
         adc_oneshot_config_channel(
@@ -68,18 +54,21 @@ void app_main(void)
         )
     );
 
+    ESP_LOGI(TAG, "SCT-013-030 초기화 완료");
 
     while (1)
     {
-        // 새로운 측정을 시작할 때 값 초기화
-        sum = 0.0;
-        sum_square = 0.0;
-        raw = 0;
+        double sum = 0.0;
+        double sum_sq = 0.0;
 
+        int min_raw = 4095;
+        int max_raw = 0;
 
-        // ADC 값을 SAMPLE_COUNT만큼 측정
-        for (i = 0; i < SAMPLE_COUNT; i++)
+        // 3. ADC 1000회 샘플링
+        for (int i = 0; i < SAMPLE_COUNT; i++)
         {
+            int raw = 0;
+
             ESP_ERROR_CHECK(
                 adc_oneshot_read(
                     adc_handle,
@@ -89,53 +78,62 @@ void app_main(void)
             );
 
             sum += raw;
-            sum_square += (double)raw * (double)raw;
+            sum_sq += (double)raw * raw;
+
+            if (raw < min_raw) {
+                min_raw = raw;
+            }
+
+            if (raw > max_raw) {
+                max_raw = raw;
+            }
+
+            esp_rom_delay_us(200);
         }
 
+        // 4. ADC 평균값
+        double mean = sum / SAMPLE_COUNT;
 
-        // ADC 평균값
-        mean = sum / SAMPLE_COUNT;
+        // 5. DC 바이어스를 제거한 RMS
+        double variance =
+            (sum_sq / SAMPLE_COUNT) - (mean * mean);
 
-
-        // 평균값을 제거한 분산 계산
-        variance =
-            (sum_square / SAMPLE_COUNT)
-            - (mean * mean);
-
-
-        // 부동소수점 계산 오차로 음수가 나오는 것 방지
-        if (variance < 0.0)
-        {
+        if (variance < 0.0) {
             variance = 0.0;
         }
 
+        double adc_rms = sqrt(variance);
 
-        // ADC RMS 계산
-        adc_rms = sqrt(variance);
+        // 6. ADC RMS -> 전압 RMS (근사)
+        double voltage_rms =
+            (adc_rms / ADC_MAX_VALUE)
+            * ADC_REFERENCE_VOLTAGE;
 
+        // 7. 전압 RMS -> 전류 RMS (추정)
+        double current_rms =
+            voltage_rms * CURRENT_PER_VOLT;
 
-        // ADC RMS → 전압 RMS
-        voltage_rms =
-            adc_rms
-            * ADC_REFERENCE_VOLTAGE
-            / ADC_MAX_VALUE;
-
-
-        // 전압 RMS → 전류 RMS
-        current_rms =
-            voltage_rms
-            * CURRENT_PER_VOLT;
-
+        // 8. 로그 출력
+        ESP_LOGI(
+            TAG,
+            "RAW MIN: %d | MAX: %d | AVG: %.1f",
+            min_raw,
+            max_raw,
+            mean
+        );
 
         ESP_LOGI(
             TAG,
-            "ADC Mean = %.1f | ADC RMS = %.1f | Voltage RMS = %.3f V | Current = %.2f A",
-            mean,
+            "ADC RMS: %.2f | Voltage RMS: %.4f V",
             adc_rms,
-            voltage_rms,
-            current_rms
+            voltage_rms
         );
 
+        ESP_LOGI(
+            TAG,
+            "Estimated Current: %.3f A",
+            current_rms
+        );
 
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
