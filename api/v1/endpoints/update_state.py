@@ -18,9 +18,7 @@ def state_response(device_id, data):
 
 
 @router_dev.patch("/api/v1/state/{device_id}")
-def update_state(device_id: str, state_data: Device_State, db: Session = Depends(Create_db),
-                 x_device_key: str | None = Security(device_key)):
-    require_device_key(db, device_id, x_device_key)
+def update_state(device_id: str, state_data: Device_State, db: Session = Depends(Create_db)):
     apply_telemetry(db, device_id, state_data)
     return state_response(device_id, state_data)
 

@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 
 from models.devices import Devices
 from models.notification import Notification
-from models.operations import Drying_Cycle, Telemetry_Event
+from models.operations import Device_Credential, Drying_Cycle, Telemetry_Event
 from models.state import State
 from models.subscribe import Subscribe
 from services.common import iso, utcnow
@@ -34,9 +34,13 @@ def test_invalid_sensor_data(client, device, change):
     assert report(client, telemetry(**change)).status_code == 422
 
 
-def test_device_key_is_required(client, device):
-    assert client.patch("/api/v1/state/dryer-01", json=telemetry()).status_code == 401
-    assert client.patch("/api/v1/state/dryer-01", json=telemetry(), headers={"X-Device-Key": "bad"}).status_code == 401
+def test_state_update_accepts_a_registered_device_without_a_key(client, device, db):
+    db.delete(db.get(Device_Credential, device.device_id))
+    db.commit()
+
+    assert report(client, telemetry()).status_code == 200
+    assert client.get("/api/v1/state/dryer-01").json()["state"] == "used"
+    assert client.patch("/api/v1/state/missing", json=telemetry()).status_code == 404
 
 
 def test_event_replay_conflicts_and_old_measurements(client, device, db):
@@ -69,6 +73,7 @@ def test_esp32_frequency_measurement_sensor_error_and_recovery(client, device, d
               "Current": True, "Vibration": True, "vibration_hz": 12.5}
 
     assert client.post(url, json=sample).status_code == 401
+    assert client.post(url, json=sample, headers={"X-Device-Key": "bad"}).status_code == 401
     assert client.post(url, json={**sample, "C_Data": True}, headers=headers).status_code == 422
     assert client.post(url, json={**sample, "vibration_hz": -1}, headers=headers).status_code == 422
     assert client.post(url, json={**sample, "measured_at": "0001-01-01T00:00:00+01:00"}, headers=headers).status_code == 422

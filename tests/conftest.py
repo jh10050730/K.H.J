@@ -140,4 +140,4 @@ def telemetry(state="used", **extra):
 
 
 def report(client, body):
-    return client.patch("/api/v1/state/dryer-01", json=body, headers={"X-Device-Key": "test-device-key"})
+    return client.patch("/api/v1/state/dryer-01", json=body)

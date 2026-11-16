@@ -9,11 +9,6 @@
       "patch": {
         "summary": "Update State",
         "operationId": "update_state_api_v1_state__device_id__patch",
-        "security": [
-          {
-            "DeviceKey": []
-          }
-        ],
         "parameters": [
           {
             "name": "device_id",

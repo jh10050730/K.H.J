@@ -67,7 +67,7 @@ $env:JHY_ENV_FILE = (Resolve-Path .env.local).Path
 .\.venv\Scripts\python.exe scripts\manage.py add-device 'dryer-01' '1번 건조기' --expected-seconds 2400
 ```
 
-장치 ID·이름은 각각 최대 24자입니다. 장치 키는 `.local/device-keys.json`에 저장되고 서버에는 해시만 저장합니다. 센서 요청에는 `X-Device-Key` 헤더가 필요합니다. 재전송에는 같은 `event_id`와 같은 본문을 사용합니다. [장치 연동 계약](docs/device-integration.md)을 참고하세요.
+장치 ID·이름은 각각 최대 24자입니다. `PATCH /api/v1/state/{device_id}`는 등록된 장치의 상태를 인증 없이 업데이트합니다. `POST /api/v1/devices/{device_id}/events`에는 `X-Device-Key` 헤더가 필요합니다. 장치 키는 `.local/device-keys.json`에 저장되고 서버에는 해시만 저장합니다. 재전송에는 같은 `event_id`와 같은 본문을 사용합니다. [장치 연동 계약](docs/device-integration.md)을 참고하세요.
 
 ## 검증
 

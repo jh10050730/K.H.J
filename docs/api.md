@@ -2,13 +2,13 @@
 
 OpenAPI에는 HTTP 경로 41개와 작업 50개가 있습니다. 기존 Notion 계약 중 보류된 즐겨찾기 추가를 제외한 14개 작업을 제공합니다.
 
-로그인 API를 실행하면 HttpOnly session_id 쿠키가 설정됩니다. Swagger도 로그인 후 같은 브라우저의 쿠키를 사용합니다. 장치 전송은 Swagger Authorize의 DeviceKey에 장치 키를 입력하거나 X-Device-Key 헤더로 인증합니다. 관리자는 검증된 계정의 이메일이 ADMIN_EMAILS에 포함되어야 합니다.
+로그인 API를 실행하면 HttpOnly session_id 쿠키가 설정됩니다. Swagger도 로그인 후 같은 브라우저의 쿠키를 사용합니다. 장치 상태 업데이트 `PATCH`에는 인증이 필요 없습니다. 장치 이벤트 `POST`는 Swagger Authorize의 DeviceKey에 장치 키를 입력하거나 X-Device-Key 헤더로 인증합니다. 관리자는 검증된 계정의 이메일이 ADMIN_EMAILS에 포함되어야 합니다.
 
 공통 로그인 `POST /api/v1/users/login`에 `email`과 `password`를 보냅니다. 성공 응답에는 기존 `message`와 권한을 구분하는 `is_admin`이 포함됩니다. `is_admin`은 관리자에게 `true`, 일반 사용자에게 `false`입니다. 서버는 각 관리자 API 요청에서 세션과 권한을 확인합니다.
 
 | 메서드 | 경로 | 인증 |
 |---|---|---|
-| PATCH | `/api/v1/state/{device_id}` | 장치 키 |
+| PATCH | `/api/v1/state/{device_id}` | 인증 없음 (등록된 장치만) |
 | GET | `/api/v1/state/{device_id}` | 공개 |
 | POST | `/api/v1/devices/{device_id}/events` | 장치 키 |
 | POST | `/api/v1/users/login` | 이메일·비밀번호 공통 로그인 |

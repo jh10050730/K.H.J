@@ -1,6 +1,8 @@
 # ESP32·앱 연동 계약
 
-`PATCH /api/v1/state/{device_id}`로 장치 상태를 전송합니다. `POST /api/v1/devices/{device_id}/events`는 `event_id`, `measured_at`을 필수로 받아 전송 큐의 중복 재시도를 처리합니다. 장치 등록은 [README](../README.md)의 `add-device` 명령을 사용합니다. 두 API 모두 등록한 장치의 `X-Device-Key` 헤더가 필요합니다.
+`PATCH /api/v1/state/{device_id}`로 장치 상태를 전송합니다. 이 요청에는 장치 키와 로그인 쿠키가 필요 없습니다. 등록되지 않은 장치 ID는 `404`를 반환합니다. 장치 등록은 [README](../README.md)의 `add-device` 명령을 사용합니다.
+
+`POST /api/v1/devices/{device_id}/events`는 `event_id`, `measured_at`을 필수로 받아 전송 큐의 중복 재시도를 처리합니다. 이 요청에는 등록한 장치의 `X-Device-Key` 헤더가 필요합니다.
 
 ```http
 POST /api/v1/devices/dryer-01/events
