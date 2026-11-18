@@ -1,112 +1,5 @@
-[
-  {
-    "name": "cycle_user",
-    "columns": [
-      {
-        "name": "cycle_id",
-        "type": "BINARY(16)",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "user_id",
-        "type": "BINARY(16)",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "subscribed_at",
-        "type": "DATETIME",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      }
-    ],
-    "primary_key": [
-      "cycle_id",
-      "user_id"
-    ],
-    "foreign_keys": [
-      {
-        "name": "cycle_user_ibfk_1",
-        "constrained_columns": [
-          "cycle_id"
-        ],
-        "referred_schema": null,
-        "referred_table": "drying_cycle",
-        "referred_columns": [
-          "id"
-        ],
-        "options": {}
-      },
-      {
-        "name": "cycle_user_ibfk_2",
-        "constrained_columns": [
-          "user_id"
-        ],
-        "referred_schema": null,
-        "referred_table": "users",
-        "referred_columns": [
-          "user_id"
-        ],
-        "options": {
-          "ondelete": "CASCADE"
-        }
-      }
-    ],
-    "unique_constraints": [],
-    "indexes": [
-      {
-        "name": "user_id",
-        "column_names": [
-          "user_id"
-        ],
-        "unique": false
-      }
-    ]
-  },
-  {
-    "name": "device_credential",
-    "columns": [
-      {
-        "name": "device_id",
-        "type": "VARCHAR(24)",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "key_hash",
-        "type": "VARCHAR(64)",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      }
-    ],
-    "primary_key": [
-      "device_id"
-    ],
-    "foreign_keys": [
-      {
-        "name": "device_credential_ibfk_1",
-        "constrained_columns": [
-          "device_id"
-        ],
-        "referred_schema": null,
-        "referred_table": "devices",
-        "referred_columns": [
-          "device_id"
-        ],
-        "options": {}
-      }
-    ],
-    "unique_constraints": [],
-    "indexes": []
-  },
-  {
-    "name": "device_runtime",
+{
+  "devices": {
     "columns": [
       {
         "name": "device_id",
@@ -114,115 +7,21 @@
         "default": null,
         "comment": null,
         "nullable": false
-      },
-      {
-        "name": "unavailable",
-        "type": "TINYINT",
-        "default": null,
-        "comment": null,
-        "nullable": false,
-        "autoincrement": false
-      },
-      {
-        "name": "unavailable_reason",
-        "type": "VARCHAR(255)",
-        "default": null,
-        "comment": null,
-        "nullable": true
-      },
-      {
-        "name": "sensor_error",
-        "type": "VARCHAR(255)",
-        "default": null,
-        "comment": null,
-        "nullable": true
-      },
-      {
-        "name": "door_open",
-        "type": "TINYINT",
-        "default": null,
-        "comment": null,
-        "nullable": true,
-        "autoincrement": false
-      },
-      {
-        "name": "last_seen_at",
-        "type": "DATETIME",
-        "default": null,
-        "comment": null,
-        "nullable": true
-      },
-      {
-        "name": "last_measured_at",
-        "type": "DATETIME",
-        "default": null,
-        "comment": null,
-        "nullable": true
-      },
-      {
-        "name": "cycle_status",
-        "type": "VARCHAR(16)",
-        "default": null,
-        "comment": null,
-        "nullable": false
-      },
-      {
-        "name": "expected_seconds",
-        "type": "INTEGER",
-        "default": null,
-        "comment": null,
-        "nullable": false,
-        "autoincrement": false
-      },
-      {
-        "name": "last_door_measured_at",
-        "type": "DATETIME",
-        "default": null,
-        "comment": null,
-        "nullable": true
-      }
-    ],
-    "primary_key": [
-      "device_id"
-    ],
-    "foreign_keys": [
-      {
-        "name": "device_runtime_ibfk_1",
-        "constrained_columns": [
-          "device_id"
-        ],
-        "referred_schema": null,
-        "referred_table": "devices",
-        "referred_columns": [
-          "device_id"
-        ],
-        "options": {}
-      }
-    ],
-    "unique_constraints": [],
-    "indexes": []
-  },
-  {
-    "name": "devices",
-    "columns": [
-      {
-        "name": "device_id",
-        "type": "VARCHAR(24)",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
       },
       {
         "name": "device_name",
         "type": "VARCHAR(24)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       }
     ],
-    "primary_key": [
-      "device_id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "device_id"
+      ],
+      "name": null
+    },
     "foreign_keys": [],
     "unique_constraints": [
       {
@@ -244,164 +43,94 @@
       }
     ]
   },
-  {
-    "name": "drying_cycle",
-    "columns": [
-      {
-        "name": "id",
-        "type": "BINARY(16)",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "device_id",
-        "type": "VARCHAR(24)",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "started_at",
-        "type": "DATETIME",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "ended_at",
-        "type": "DATETIME",
-        "nullable": true,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "collected_at",
-        "type": "DATETIME",
-        "nullable": true,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "outcome",
-        "type": "VARCHAR(16)",
-        "nullable": true,
-        "default": null,
-        "autoincrement": false
-      }
-    ],
-    "primary_key": [
-      "id"
-    ],
-    "foreign_keys": [
-      {
-        "name": "drying_cycle_ibfk_1",
-        "constrained_columns": [
-          "device_id"
-        ],
-        "referred_schema": null,
-        "referred_table": "devices",
-        "referred_columns": [
-          "device_id"
-        ],
-        "options": {}
-      }
-    ],
-    "unique_constraints": [],
-    "indexes": [
-      {
-        "name": "ix_cycle_device_started",
-        "column_names": [
-          "device_id",
-          "started_at"
-        ],
-        "unique": false
-      }
-    ]
-  },
-  {
-    "name": "email_verification",
+  "email_verification": {
     "columns": [
       {
         "name": "email",
         "type": "VARCHAR(255)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "purpose",
         "type": "VARCHAR(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "code_hash",
         "type": "VARCHAR(64)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "expires_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "sent_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "attempts",
         "type": "INTEGER",
-        "nullable": false,
         "default": null,
+        "comment": null,
+        "nullable": false,
         "autoincrement": false
       },
       {
         "name": "verified_at",
         "type": "DATETIME",
-        "nullable": true,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": true
       }
     ],
-    "primary_key": [
-      "email",
-      "purpose"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "email",
+        "purpose"
+      ],
+      "name": null
+    },
     "foreign_keys": [],
     "unique_constraints": [],
     "indexes": []
   },
-  {
-    "name": "favorite",
+  "favorite": {
     "columns": [
       {
         "name": "device_id",
         "type": "VARCHAR(24)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "user_id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       }
     ],
-    "primary_key": [
-      "device_id",
-      "user_id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "device_id",
+        "user_id"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "favorite_ibfk_1",
@@ -439,76 +168,78 @@
       }
     ]
   },
-  {
-    "name": "inquiry",
+  "inquiry": {
     "columns": [
       {
         "name": "id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "user_id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "device_id",
         "type": "VARCHAR(24)",
-        "nullable": true,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": true
       },
       {
         "name": "error_type",
         "type": "VARCHAR(64)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "title",
         "type": "VARCHAR(200)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "content",
         "type": "TEXT",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "status",
         "type": "VARCHAR(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "created_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "updated_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       }
     ],
-    "primary_key": [
-      "id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "inquiry_ibfk_1",
@@ -563,94 +294,65 @@
       }
     ]
   },
-  {
-    "name": "login_attempt",
-    "columns": [
-      {
-        "name": "email",
-        "type": "VARCHAR(255)",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "failures",
-        "type": "INTEGER",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "locked_until",
-        "type": "DATETIME",
-        "nullable": true,
-        "default": null,
-        "autoincrement": false
-      }
-    ],
-    "primary_key": [
-      "email"
-    ],
-    "foreign_keys": [],
-    "unique_constraints": [],
-    "indexes": []
-  },
-  {
-    "name": "notice",
+  "notice": {
     "columns": [
       {
         "name": "id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "author_id",
         "type": "BINARY(16)",
-        "nullable": true,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": true
       },
       {
         "name": "title",
         "type": "VARCHAR(200)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "content",
         "type": "TEXT",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "pinned",
         "type": "TINYINT",
-        "nullable": false,
         "default": null,
+        "comment": null,
+        "nullable": false,
         "autoincrement": false
       },
       {
         "name": "created_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "updated_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       }
     ],
-    "primary_key": [
-      "id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "notice_ibfk_1",
@@ -678,110 +380,94 @@
       }
     ]
   },
-  {
-    "name": "notification",
+  "notification": {
     "columns": [
       {
         "name": "id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "user_id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "device_id",
         "type": "VARCHAR(24)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "cycle_id",
-        "type": "BINARY(16)",
-        "nullable": true,
-        "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "event_key",
         "type": "VARCHAR(128)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "kind",
         "type": "VARCHAR(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "message",
         "type": "VARCHAR(255)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "created_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "read_at",
         "type": "DATETIME",
-        "nullable": true,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": true
       },
       {
         "name": "delivered_at",
         "type": "DATETIME",
-        "nullable": true,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": true
       },
       {
         "name": "delivery_attempts",
         "type": "INTEGER",
-        "nullable": false,
         "default": null,
+        "comment": null,
+        "nullable": false,
         "autoincrement": false
       },
       {
         "name": "next_attempt_at",
         "type": "DATETIME",
-        "nullable": true,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": true
       }
     ],
-    "primary_key": [
-      "id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": null
+    },
     "foreign_keys": [
-      {
-        "name": "notification_ibfk_1",
-        "constrained_columns": [
-          "cycle_id"
-        ],
-        "referred_schema": null,
-        "referred_table": "drying_cycle",
-        "referred_columns": [
-          "id"
-        ],
-        "options": {}
-      },
       {
         "name": "notification_ibfk_2",
         "constrained_columns": [
@@ -821,13 +507,6 @@
     ],
     "indexes": [
       {
-        "name": "cycle_id",
-        "column_names": [
-          "cycle_id"
-        ],
-        "unique": false
-      },
-      {
         "name": "device_id",
         "column_names": [
           "device_id"
@@ -852,35 +531,37 @@
       }
     ]
   },
-  {
-    "name": "push_delivery",
+  "push_delivery": {
     "columns": [
       {
         "name": "notification_id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "token",
         "type": "VARCHAR(512)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "delivered_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       }
     ],
-    "primary_key": [
-      "notification_id",
-      "token"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "notification_id",
+        "token"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "push_delivery_ibfk_1",
@@ -922,34 +603,36 @@
       }
     ]
   },
-  {
-    "name": "push_token",
+  "push_token": {
     "columns": [
       {
         "name": "token",
         "type": "VARCHAR(512)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "user_id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "session_id",
         "type": "VARCHAR(255)",
-        "nullable": true,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": true
       }
     ],
-    "primary_key": [
-      "token"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "token"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "push_token_ibfk_1",
@@ -998,55 +681,50 @@
       }
     ]
   },
-  {
-    "name": "session",
+  "session": {
     "columns": [
       {
         "name": "session_id",
         "type": "VARCHAR(255)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "user_id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "created_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": "(now())",
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "expired_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "purpose",
         "type": "VARCHAR(16)",
-        "nullable": false,
         "default": "'login'",
-        "autoincrement": false
-      },
-      {
-        "name": "password_verified_at",
-        "type": "DATETIME",
-        "nullable": true,
-        "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       }
     ],
-    "primary_key": [
-      "session_id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "session_id"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "session_ibfk_1",
@@ -1072,34 +750,66 @@
       }
     ]
   },
-  {
-    "name": "state",
+  "state": {
     "columns": [
       {
         "name": "device_id",
         "type": "VARCHAR(24)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "state",
-        "type": "VARCHAR(9)",
-        "nullable": false,
+        "type": "VARCHAR(16)",
         "default": "'not_used'",
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "updated_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": "(now())",
+        "comment": null,
+        "nullable": false
+      },
+      {
+        "name": "elapsed_seconds",
+        "type": "INTEGER",
+        "default": null,
+        "comment": null,
+        "nullable": true,
         "autoincrement": false
+      },
+      {
+        "name": "remaining_seconds",
+        "type": "INTEGER",
+        "default": null,
+        "comment": null,
+        "nullable": true,
+        "autoincrement": false
+      },
+      {
+        "name": "progress",
+        "type": "DOUBLE",
+        "default": null,
+        "comment": null,
+        "nullable": true
+      },
+      {
+        "name": "sensor_error",
+        "type": "VARCHAR(255)",
+        "default": null,
+        "comment": null,
+        "nullable": true
       }
     ],
-    "primary_key": [
-      "device_id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "device_id"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "state_ibfk_1",
@@ -1117,41 +827,44 @@
     "unique_constraints": [],
     "indexes": []
   },
-  {
-    "name": "state_log",
+  "state_log": {
     "columns": [
       {
         "name": "state_log_id",
         "type": "BIGINT",
-        "nullable": false,
         "default": null,
+        "comment": null,
+        "nullable": false,
         "autoincrement": true
       },
       {
         "name": "device_id",
         "type": "VARCHAR(24)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "state",
         "type": "VARCHAR(15)",
-        "nullable": false,
         "default": "'not_used'",
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "created_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": "(now())",
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       }
     ],
-    "primary_key": [
-      "state_log_id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "state_log_id"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "state_log_ibfk_1",
@@ -1179,28 +892,30 @@
       }
     ]
   },
-  {
-    "name": "subscribe",
+  "subscribe": {
     "columns": [
       {
         "name": "device_id",
         "type": "VARCHAR(24)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "user_id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       }
     ],
-    "primary_key": [
-      "device_id",
-      "user_id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "device_id",
+        "user_id"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "subscribe_ibfk_1",
@@ -1239,48 +954,50 @@
       }
     ]
   },
-  {
-    "name": "subscribe_log",
+  "subscribe_log": {
     "columns": [
       {
         "name": "id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "device_id",
         "type": "VARCHAR(24)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "user_id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "created_at",
         "type": "DATETIME",
-        "nullable": false,
         "default": "(now())",
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "state",
         "type": "VARCHAR(15)",
-        "nullable": false,
         "default": "'not_subscribed'",
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       }
     ],
-    "primary_key": [
-      "id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "subscribe_log_ibfk_1",
@@ -1325,103 +1042,29 @@
       }
     ]
   },
-  {
-    "name": "telemetry_event",
-    "columns": [
-      {
-        "name": "device_id",
-        "type": "VARCHAR(24)",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "event_id",
-        "type": "VARCHAR(64)",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "measured_at",
-        "type": "DATETIME",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "received_at",
-        "type": "DATETIME",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "payload_hash",
-        "type": "VARCHAR(64)",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "payload",
-        "type": "JSON",
-        "nullable": false,
-        "default": null,
-        "autoincrement": false
-      }
-    ],
-    "primary_key": [
-      "device_id",
-      "event_id"
-    ],
-    "foreign_keys": [
-      {
-        "name": "telemetry_event_ibfk_1",
-        "constrained_columns": [
-          "device_id"
-        ],
-        "referred_schema": null,
-        "referred_table": "devices",
-        "referred_columns": [
-          "device_id"
-        ],
-        "options": {}
-      }
-    ],
-    "unique_constraints": [],
-    "indexes": [
-      {
-        "name": "ix_telemetry_device_measured",
-        "column_names": [
-          "device_id",
-          "measured_at"
-        ],
-        "unique": false
-      }
-    ]
-  },
-  {
-    "name": "user_profile",
+  "user_profile": {
     "columns": [
       {
         "name": "user_id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "image_url",
         "type": "VARCHAR(2048)",
-        "nullable": true,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": true
       }
     ],
-    "primary_key": [
-      "user_id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "user_id"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "user_profile_ibfk_1",
@@ -1441,69 +1084,54 @@
     "unique_constraints": [],
     "indexes": []
   },
-  {
-    "name": "user_settings",
+  "user_settings": {
     "columns": [
       {
         "name": "user_id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "notifications_enabled",
         "type": "TINYINT",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "vibration_enabled",
-        "type": "TINYINT",
+        "comment": null,
         "nullable": false,
-        "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "theme",
-        "type": "VARCHAR(8)",
-        "nullable": false,
-        "default": null,
         "autoincrement": false
       },
       {
         "name": "completed",
         "type": "TINYINT",
-        "nullable": false,
         "default": null,
+        "comment": null,
+        "nullable": false,
         "autoincrement": false
       },
       {
         "name": "paused",
         "type": "TINYINT",
-        "nullable": false,
         "default": null,
+        "comment": null,
+        "nullable": false,
         "autoincrement": false
       },
       {
         "name": "stopped",
         "type": "TINYINT",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
-      },
-      {
-        "name": "uncollected",
-        "type": "TINYINT",
+        "comment": null,
         "nullable": false,
-        "default": null,
         "autoincrement": false
       }
     ],
-    "primary_key": [
-      "user_id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "user_id"
+      ],
+      "name": null
+    },
     "foreign_keys": [
       {
         "name": "user_settings_ibfk_1",
@@ -1523,48 +1151,50 @@
     "unique_constraints": [],
     "indexes": []
   },
-  {
-    "name": "users",
+  "users": {
     "columns": [
       {
         "name": "user_id",
         "type": "BINARY(16)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "email",
         "type": "VARCHAR(255)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "password_hash",
         "type": "VARCHAR(255)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "name",
         "type": "VARCHAR(24)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       },
       {
         "name": "number",
         "type": "VARCHAR(4)",
-        "nullable": false,
         "default": null,
-        "autoincrement": false
+        "comment": null,
+        "nullable": false
       }
     ],
-    "primary_key": [
-      "user_id"
-    ],
+    "primary_key": {
+      "constrained_columns": [
+        "user_id"
+      ],
+      "name": null
+    },
     "foreign_keys": [],
     "unique_constraints": [
       {
@@ -1601,4 +1231,4 @@
       }
     ]
   }
-]
+}

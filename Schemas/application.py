@@ -1,10 +1,8 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl
 
 from Schemas.fields import DeviceID, Name, StudentNumber, nonblank
-from typing import Annotated
-from pydantic import AfterValidator
 
 Title = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(nonblank)]
 Content = Annotated[str, Field(min_length=1, max_length=10000), AfterValidator(nonblank)]
@@ -17,9 +15,9 @@ class ProfilePatch(BaseModel):
 
 
 class SettingsPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     notifications_enabled: bool | None = None
-    vibration_enabled: bool | None = None
-    theme: Literal["system", "light", "dark"] | None = None
     completed: bool | None = None
     paused: bool | None = None
     stopped: bool | None = None
@@ -46,11 +44,6 @@ class InquiryCreate(BaseModel):
 
 class InquiryStatus(BaseModel):
     status: Literal["unread", "reviewing", "resolved"]
-
-
-class AvailabilityPatch(BaseModel):
-    unavailable: bool
-    reason: str | None = Field(default=None, max_length=255)
 
 
 class PushTokenData(BaseModel):

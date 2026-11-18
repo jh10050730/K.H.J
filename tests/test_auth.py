@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from conftest import PASSWORD, login
 from main import app
-from models.account import Email_Verification, Login_Attempt
+from models.account import Email_Verification
 from models.session_model import Session_Model
 from models.users import Users
 from services.common import utcnow
@@ -27,7 +27,7 @@ def test_active_notion_contract_is_preserved():
         assert exposed is not endpoint.get("retired", False)
     assert paths["/api/v1/users/me"]["get"]["security"] == [{"SessionCookie": []}]
     assert not paths["/api/v1/state/{device_id}"]["patch"].get("security")
-    assert paths["/api/v1/devices/{device_id}/events"]["post"]["security"] == [{"DeviceKey": []}]
+    assert not paths["/api/v1/devices/{device_id}/events"]["post"].get("security")
 
 
 def test_login_completes_within_documented_budget(client, users):
@@ -112,24 +112,21 @@ def test_expired_and_legacy_sessions(client, users, db):
     assert db.get(Session_Model, token) is None
 
 
-def test_login_bad_credentials_lock_and_release(client, users, db):
-    for _ in range(10):
+def test_login_failure_does_not_lock_the_account(client, users):
+    for _ in range(11):
         response = client.post("/api/v1/users/login", json={"email": users[0].email, "password": "bad"})
         assert response.status_code == 401
-    assert client.post("/api/v1/users/login", json={"email": users[0].email, "password": PASSWORD}).status_code == 429
-    row = db.get(Login_Attempt, users[0].email)
-    row.locked_until = utcnow() - timedelta(seconds=1)
-    db.commit()
     login(client)
-    assert db.get(Login_Attempt, users[0].email).failures == 0
 
 
-def test_password_change_requires_proof_and_revokes_sessions(client, users, db):
+def test_password_change_checks_the_current_password_in_the_same_request(client, users, db):
     login(client)
     assert client.post("/api/v1/change/password", json={"password": "NewPassword-123"}).status_code == 403
     assert client.post("/api/v1/change/password_auth", json={"password": "bad"}).json()["success"] is False
     assert client.post("/api/v1/change/password_auth", json={"password": PASSWORD}).json()["success"] is True
-    assert client.post("/api/v1/change/password", json={"password": "NewPassword-123"}).json()["message"] == "변경 완료"
+    assert client.post("/api/v1/change/password", json={"password": "NewPassword-123"}).status_code == 403
+    assert client.post("/api/v1/change/password", json={"password": "NewPassword-123", "current_password": "wrong"}).status_code == 403
+    assert client.post("/api/v1/change/password", json={"password": "NewPassword-123", "current_password": PASSWORD}).json()["message"] == "변경 완료"
     assert client.get("/api/v1/users/me").status_code == 401
     assert client.post("/api/v1/users/login", json={"email": users[0].email, "password": PASSWORD}).status_code == 401
     assert client.post("/api/v1/users/login", json={"email": users[0].email, "password": "NewPassword-123"}).status_code == 200

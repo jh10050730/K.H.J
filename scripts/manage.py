@@ -1,10 +1,8 @@
-"""Local administration without embedding passwords or device keys in source."""
+"""Local device registration and administrator management."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
-import secrets
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +12,6 @@ os.environ.setdefault("JHY_ENV_FILE", str(ROOT / ".env.local") if (ROOT / ".env.
 from sqlalchemy import select
 from database.connection import SessionLocal
 from models.devices import Devices
-from models.operations import Device_Credential, Device_Runtime
 from models.state import State
 from models.users import Users
 from services.common import utcnow
@@ -26,7 +23,6 @@ def main():
     device = commands.add_parser("add-device")
     device.add_argument("device_id")
     device.add_argument("name")
-    device.add_argument("--expected-seconds", type=int, default=None)
     administrator = commands.add_parser("grant-admin")
     administrator.add_argument("email")
     args = parser.parse_args()
@@ -35,23 +31,12 @@ def main():
             if not 1 <= len(args.device_id) <= 24 or not 1 <= len(args.name.strip()) <= 24:
                 raise SystemExit("Device ID and name must contain 1-24 characters.")
             if db.get(Devices, args.device_id) or db.scalar(select(Devices).where(Devices.device_name == args.name)):
-                raise SystemExit("Device already exists. No existing device or key was changed.")
-            key = secrets.token_urlsafe(32)
-            expected_seconds = args.expected_seconds or int(os.getenv("ESTIMATED_CYCLE_SECONDS", "2400"))
-            if expected_seconds < 1:
-                raise SystemExit("Expected duration must be positive.")
+                raise SystemExit("Device already exists.")
             db.add(Devices(device_id=args.device_id, device_name=args.name))
             db.flush()
-            db.add_all([Device_Credential(device_id=args.device_id, key_hash=hashlib.sha256(key.encode()).hexdigest()),
-                        Device_Runtime(device_id=args.device_id, cycle_status="not_used", expected_seconds=expected_seconds),
-                        State(device_id=args.device_id, state="not_used", updated_at=utcnow())])
-            key_file = ROOT / ".local" / "device-keys.json"
-            key_file.parent.mkdir(exist_ok=True)
-            keys = json.loads(key_file.read_text(encoding="utf-8")) if key_file.exists() else {}
-            keys[args.device_id] = key
-            key_file.write_text(json.dumps(keys, indent=2), encoding="utf-8")
+            db.add(State(device_id=args.device_id, state="not_used", updated_at=utcnow()))
             db.commit()
-            print("Device registered. Its credential is in .local/device-keys.json (excluded from Git).")
+            print("Device registered.")
         else:
             email = args.email.lower()
             if db.scalar(select(Users).where(Users.email == email)) is None:

@@ -5,14 +5,13 @@ from sqlalchemy.orm import Session
 from auth.auth_session import get_current_user
 from database.connection import Create_db
 from models.devices import Devices
-from models.operations import Cycle_User
 from models.state import State
 from models.subscribe import Subscribe
 from models.subscribe_log import Subscribe_log
 from models.users import Users
 from Schemas.subscribe_schema import user_want_device
 from services.common import utcnow
-from services.devices import active_cycle, locked_device, runtime_for
+from services.devices import locked_device
 
 router_subscribe = APIRouter()
 
@@ -24,18 +23,14 @@ def is_subscribed(user_id: bytes, user_device: str, db: Session):
 @router_subscribe.post("/api/v1/subscribe/add")
 def subscribe_add(user_device: user_want_device, db: Session = Depends(Create_db), user_data: Users = Depends(get_current_user)):
     locked_device(db, user_device.device_id)
-    runtime = runtime_for(db, user_device.device_id)
     state = db.scalar(select(State).where(State.device_id == user_device.device_id).with_for_update())
-    if runtime.unavailable or state is None or state.state != "used":
+    if state is None or state.state != "used":
         raise HTTPException(409, "사용 중인 건조기만 구독할 수 있습니다.")
     if is_subscribed(user_data.user_id, user_device.device_id, db):
         return {"success": False, "message": "잘못된 요청"}
     now = utcnow()
     db.add(Subscribe(user_id=user_data.user_id, device_id=user_device.device_id))
     db.add(Subscribe_log(user_id=user_data.user_id, device_id=user_device.device_id, state="subscribed", created_at=now))
-    cycle = active_cycle(db, user_device.device_id)
-    if cycle and db.get(Cycle_User, (cycle.id, user_data.user_id)) is None:
-        db.add(Cycle_User(cycle_id=cycle.id, user_id=user_data.user_id, subscribed_at=now))
     db.commit()
     return {"success": True, "message": "알람 설정 완료"}
 

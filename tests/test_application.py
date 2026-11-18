@@ -96,11 +96,11 @@ def test_profile_settings_and_private_image_upload(client, users, monkeypatch, t
     assert "password_hash" not in before
     assert client.patch("/api/v1/users/me", json={"name": "새 이름", "number": "2345"}).json()["number"] == "2345"
     assert client.patch("/api/v1/users/me", json={"number": "123456"}).status_code == 422
-    settings = client.patch("/api/v1/users/me/settings", json={"theme": "dark", "vibration_enabled": False}).json()
-    assert settings["theme"] == "dark" and settings["vibration_enabled"] is False
-    assert "uncollected" not in settings
+    settings = client.patch("/api/v1/users/me/settings", json={"completed": False}).json()
+    assert settings == {"notifications_enabled": True, "completed": False, "paused": True, "stopped": True}
     assert client.get("/api/v1/users/me/settings").json() == settings
     assert client.patch("/api/v1/users/me/settings", json={"theme": "invalid"}).status_code == 422
+    assert client.patch("/api/v1/users/me/settings", json={"vibration_enabled": False}).status_code == 422
     image = BytesIO()
     Image.new("RGB", (10, 10), "red").save(image, "PNG")
     result = client.put("/api/v1/users/me/image", files={"file": ("test.png", image.getvalue(), "image/png")})
@@ -115,7 +115,7 @@ def test_account_deletion_cleans_references_and_sessions(client, users, device, 
     monkeypatch.setattr("api.v1.endpoints.account.UPLOADS", tmp_path)
     login(client)
     user_id = users[0].user_id
-    client.patch("/api/v1/users/me/settings", json={"theme": "dark"})
+    client.patch("/api/v1/users/me/settings", json={"notifications_enabled": False})
     db.add(Favorite(device_id=device.device_id, user_id=user_id))
     db.commit()
     client.post("/api/v1/users/me/push-tokens", json={"token": "disposable-test-token"})
@@ -135,11 +135,11 @@ def test_account_deletion_cleans_references_and_sessions(client, users, device, 
 
 def test_notification_ownership_read_and_push_registration(client, users, device, db, monkeypatch):
     now = utcnow()
-    report(client, telemetry(measured_at=iso(now - timedelta(minutes=45))))
+    report(client, telemetry(measured_at=iso(now)))
     login(client)
     client.post("/api/v1/subscribe/add", json={"device_id": "dryer-01"})
     assert client.post("/api/v1/users/me/push-tokens", json={"token": "test-token"}).json()["success"] is True
-    report(client, telemetry("not_used", measured_at=iso(now)))
+    report(client, telemetry("completed", measured_at=iso(now)))
     legacy = Notification(user_id=users[0].user_id, device_id=device.device_id, kind="uncollected",
                           event_key="legacy-push", message="미수거 알림", created_at=now)
     db.add(legacy)
@@ -274,12 +274,17 @@ def test_removed_features_have_no_routes_or_request_fields(client):
         ("GET", "/subscribe"),
         ("GET", "/inquiries/{inquiry_id}"),
         ("POST", "/admin/login"),
+        ("GET", "/users/me/history"),
+        ("GET", "/users/me/history/{cycle_id}"),
+        ("PATCH", "/admin/devices/{device_id}/availability"),
     ):
         route = "/api/v1" + path
         assert route not in paths["paths"]
-        url = route.format(device_id="dryer-01", inquiry_id="00000000-0000-0000-0000-000000000001")
+        url = route.format(device_id="dryer-01", inquiry_id="00000000-0000-0000-0000-000000000001", cycle_id="00000000-0000-0000-0000-000000000001")
         assert client.request(method, url).status_code == 404
     schemas = paths["components"]["schemas"]
-    assert "door_open" not in schemas["TelemetryData"]["properties"]
     assert "door_open" not in schemas["Device_State"]["properties"]
     assert "uncollected" not in schemas["SettingsPatch"]["properties"]
+    assert "theme" not in schemas["SettingsPatch"]["properties"]
+    assert "vibration_enabled" not in schemas["SettingsPatch"]["properties"]
+    assert "DeviceKey" not in paths["components"]["securitySchemes"]

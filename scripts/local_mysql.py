@@ -124,7 +124,6 @@ def setup():
         "DB_PASSWORD": app_password, "DB_NAME": "jhy_development",
         "EMAIL_CODE_SECRET": secrets.token_urlsafe(32), "ADMIN_EMAILS": "",
         "COOKIE_SECURE": "false", "WORKER_ENABLED": "true",
-        "ESTIMATED_CYCLE_SECONDS": "2400",
     }
     for name in ("GMAIL_ADDRESS", "GMAIL_APP_PASSWORD"):
         values[name] = existing.get(name) or ""

@@ -9,7 +9,7 @@ Notion API 명세의 기존 경로와 성공 응답을 유지하고, 기능명�
 - MySQL 8.4.13: `127.0.0.1:3307`, DB `jhy_development`
 - Workbench 연결: `JHY Local Development`, 사용자 `jhy_app`
 - 앱 연결 정보: `.env.local`; 기존 `.env`는 보존했습니다.
-- 서버 데이터·관리용 자격 증명·장치 키는 Git에서 제외한 `.local/`에 있습니다.
+- 서버 데이터와 관리용 자격 증명은 Git에서 제외한 `.local/`에 있습니다.
 
 ## 실행과 중지
 
@@ -64,10 +64,10 @@ $env:JHY_ENV_FILE = (Resolve-Path .env.local).Path
 실제 장치를 등록할 때는 ID와 이름을 지정합니다.
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\manage.py add-device 'dryer-01' '1번 건조기' --expected-seconds 2400
+.\.venv\Scripts\python.exe scripts\manage.py add-device 'dryer-01' '1번 건조기'
 ```
 
-장치 ID·이름은 각각 최대 24자입니다. `PATCH /api/v1/state/{device_id}`는 등록된 장치의 상태를 인증 없이 업데이트합니다. `POST /api/v1/devices/{device_id}/events`에는 `X-Device-Key` 헤더가 필요합니다. 장치 키는 `.local/device-keys.json`에 저장되고 서버에는 해시만 저장합니다. 재전송에는 같은 `event_id`와 같은 본문을 사용합니다. [장치 연동 계약](docs/device-integration.md)을 참고하세요.
+장치 ID·이름은 각각 최대 24자입니다. `PATCH /api/v1/state/{device_id}`와 `POST /api/v1/devices/{device_id}/events`는 등록된 장치의 상태를 인증 없이 업데이트합니다. ESP32가 계산한 상태, 경과 시간, 남은 시간과 진행률을 저장합니다. [장치 연동 계약](docs/device-integration.md)을 참고하세요.
 
 ## 검증
 
@@ -87,4 +87,14 @@ $env:TEST_USE_MYSQL = '1'
 - 이용약관·개인정보 처리방침: 승인된 게시 URL을 `TERMS_URL`, `PRIVACY_URL`에 지정합니다. 임의의 법적 문구는 생성하지 않았습니다.
 - 앱 화면, ESP32 펌웨어, 센서 보정·배선은 이 저장소에 없어 실물 연동을 검증하지 못했습니다.
 
-기본 예상 건조 시간은 40분이며 통신 지연은 마지막 수신 후 120초를 기준으로 판단합니다. 예상 시간과 통신 지연 기준은 운영 설정이며 실측 결과로 보정해야 합니다. 완료·중단 판정은 Notion의 40분 기준을 사용하고, 정확히 40분인 경우 완료로 처리합니다.
+완료·중단 판정과 건조 시간 계산은 ESP32가 담당합니다. 장치 상태는 `state`, 상태 변경 이력은 `state_log`에 저장합니다. `user_settings`에는 서버 알림 발송 설정만 저장하며 테마와 앱 진동 설정은 앱에서 관리합니다.
+
+## 2026-11-18 DB 정리
+
+마이그레이션 `0004`는 `login_attempt`, `device_runtime`, `device_credential`, `telemetry_event`, `drying_cycle`, `cycle_user`를 삭제합니다. `session.password_verified_at`과 `user_settings`의 `theme`, `vibration_enabled`, `uncollected`, `notification.cycle_id`도 삭제합니다. 계정, 이메일 인증, 구독, 상태 이력, 기존 알림은 유지합니다.
+
+기존 DB는 먼저 백업하고 API를 중지한 뒤 마이그레이션합니다. 프로젝트 로컬 MySQL에서는 `python scripts/db.py migrate`와 `python scripts/db.py check`를 프로젝트 가상환경에서 실행합니다. 외부 MySQL은 해당 DB의 `MIGRATION_DATABASE_URL`을 설정하고 같은 명령을 사용합니다. 마이그레이션과 새 코드 배포를 함께 적용해야 합니다. 기존 코드가 실행 중인 DB에 테이블 삭제만 먼저 적용하면 기존 요청이 실패합니다.
+
+로그인 상태에서 비밀번호를 변경할 때는 `/api/v1/change/password` 요청에 `password`(새 비밀번호)와 `current_password`(기존 비밀번호)를 함께 보냅니다. `/api/v1/change/password_auth`는 즉시 비밀번호 일치 여부만 반환합니다. 이메일 인증을 마친 비밀번호 재설정 세션은 기존 흐름을 사용합니다.
+
+건조 회차 이력 API `/api/v1/users/me/history`, `/api/v1/users/me/history/{cycle_id}`와 서버 이용 불가 설정 API `/api/v1/admin/devices/{device_id}/availability`를 제거했습니다. 관리자 장치 이력 API는 `state_changes`를 반환합니다. 현재 API 계약은 [API 참조](docs/api.md)에 있습니다.

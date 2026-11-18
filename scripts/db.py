@@ -39,7 +39,9 @@ def main():
         cfg.output_buffer = output
         command.upgrade(cfg, "head", sql=True)
         destination = ROOT / "database" / "schema.sql"
-        destination.write_text(output.getvalue(), encoding="utf-8")
+        # Offline MySQL compilation needs an expression default for DATETIME(6).
+        sql = output.getvalue().replace("DEFAULT now()", "DEFAULT (now())")
+        destination.write_text("\n".join(line.rstrip() for line in sql.splitlines()).rstrip() + "\n", encoding="utf-8")
         print("Wrote database/schema.sql")
         return
     engine = migration_engine()

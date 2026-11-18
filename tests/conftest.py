@@ -1,4 +1,3 @@
-import hashlib
 import os
 from pathlib import Path
 import sys
@@ -21,7 +20,6 @@ from database.base import Base
 from database.connection import Create_db
 from main import app
 from models.devices import Devices
-from models.operations import Device_Credential, Device_Runtime
 from models.state import State
 from models.users import Users
 from services.common import utcnow
@@ -121,9 +119,7 @@ def device(db):
     row = Devices(device_id="dryer-01", device_name="1번 건조기")
     db.add(row)
     db.flush()
-    db.add_all([State(device_id=row.device_id, state="not_used", updated_at=utcnow()),
-                Device_Runtime(device_id=row.device_id, unavailable=False, cycle_status="not_used", last_seen_at=utcnow()),
-                Device_Credential(device_id=row.device_id, key_hash=hashlib.sha256(b"test-device-key").hexdigest())])
+    db.add(State(device_id=row.device_id, state="not_used", updated_at=utcnow()))
     db.commit()
     return row
 

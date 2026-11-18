@@ -91,11 +91,6 @@
       "post": {
         "summary": "Device Event",
         "operationId": "device_event_api_v1_devices__device_id__events_post",
-        "security": [
-          {
-            "DeviceKey": []
-          }
-        ],
         "parameters": [
           {
             "name": "device_id",
@@ -112,7 +107,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TelemetryData"
+                "$ref": "#/components/schemas/Device_State"
               }
             }
           }
@@ -944,121 +939,6 @@
         }
       }
     },
-    "/api/v1/users/me/history": {
-      "get": {
-        "summary": "User History",
-        "operationId": "user_history_api_v1_users_me_history_get",
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "device_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Device Id"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/users/me/history/{cycle_id}": {
-      "get": {
-        "summary": "User Cycle",
-        "operationId": "user_cycle_api_v1_users_me_history__cycle_id__get",
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "cycle_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Cycle Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/admin/devices": {
       "get": {
         "summary": "Admin Devices",
@@ -1100,58 +980,6 @@
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/devices/{device_id}/availability": {
-      "patch": {
-        "summary": "Change Availability",
-        "operationId": "change_availability_api_v1_admin_devices__device_id__availability_patch",
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "device_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Device Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AvailabilityPatch"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2062,31 +1890,6 @@
   },
   "components": {
     "schemas": {
-      "AvailabilityPatch": {
-        "properties": {
-          "unavailable": {
-            "type": "boolean",
-            "title": "Unavailable"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 255
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          }
-        },
-        "type": "object",
-        "required": [
-          "unavailable"
-        ],
-        "title": "AvailabilityPatch"
-      },
       "Body_upload_image_api_v1_users_me_image_put": {
         "properties": {
           "file": {
@@ -2109,39 +1912,79 @@
               "used",
               "not_used",
               "paused",
-              "error"
+              "error",
+              "completed",
+              "stopped",
+              "unavailable"
             ],
             "title": "State"
           },
           "Vibration": {
-            "type": "boolean",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Vibration"
           },
           "V_Data_before": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "maxItems": 3,
-            "minItems": 3,
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "V Data Before"
           },
           "V_Data_After": {
-            "items": {
-              "type": "number"
-            },
-            "type": "array",
-            "maxItems": 3,
-            "minItems": 3,
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "V Data After"
           },
           "Current": {
-            "type": "boolean",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Current"
           },
           "C_Data": {
-            "type": "string",
-            "maxLength": 64,
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "C Data"
           },
           "device_id": {
@@ -2156,19 +1999,6 @@
               }
             ],
             "title": "Device Id"
-          },
-          "event_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Event Id"
           },
           "measured_at": {
             "anyOf": [
@@ -2193,16 +2023,62 @@
               }
             ],
             "title": "Sensor Error"
+          },
+          "vibration_hz": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vibration Hz"
+          },
+          "elapsed_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elapsed Seconds"
+          },
+          "remaining_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Seconds"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
           }
         },
         "type": "object",
         "required": [
-          "state",
-          "Vibration",
-          "V_Data_before",
-          "V_Data_After",
-          "Current",
-          "C_Data"
+          "state"
         ],
         "title": "Device_State"
       },
@@ -2446,33 +2322,6 @@
             ],
             "title": "Notifications Enabled"
           },
-          "vibration_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vibration Enabled"
-          },
-          "theme": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "system",
-                  "light",
-                  "dark"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Theme"
-          },
           "completed": {
             "anyOf": [
               {
@@ -2507,6 +2356,7 @@
             "title": "Stopped"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "SettingsPatch"
       },
@@ -2554,149 +2404,6 @@
           "email"
         ],
         "title": "SignupData"
-      },
-      "TelemetryData": {
-        "properties": {
-          "state": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "used",
-                  "not_used",
-                  "paused",
-                  "error"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "State"
-          },
-          "Vibration": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vibration"
-          },
-          "V_Data_before": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "number"
-                },
-                "type": "array",
-                "maxItems": 3,
-                "minItems": 3
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "V Data Before"
-          },
-          "V_Data_After": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "number"
-                },
-                "type": "array",
-                "maxItems": 3,
-                "minItems": 3
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "V Data After"
-          },
-          "Current": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Current"
-          },
-          "C_Data": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "C Data"
-          },
-          "device_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 24,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Device Id"
-          },
-          "event_id": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Event Id"
-          },
-          "measured_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Measured At"
-          },
-          "sensor_error": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 255
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sensor Error"
-          },
-          "vibration_hz": {
-            "anyOf": [
-              {
-                "type": "number",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vibration Hz"
-          }
-        },
-        "type": "object",
-        "required": [
-          "event_id",
-          "measured_at"
-        ],
-        "title": "TelemetryData"
       },
       "ValidationError": {
         "properties": {
@@ -2811,6 +2518,17 @@
               }
             ],
             "title": "Password Confirm"
+          },
+          "current_password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Password"
           }
         },
         "type": "object",
@@ -2876,11 +2594,6 @@
       }
     },
     "securitySchemes": {
-      "DeviceKey": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "X-Device-Key"
-      },
       "SessionCookie": {
         "type": "apiKey",
         "in": "cookie",

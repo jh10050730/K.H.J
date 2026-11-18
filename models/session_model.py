@@ -32,4 +32,3 @@ class Session_Model(Base):
     )
 
     purpose: Mapped[str] = mapped_column(String(16), default="login", server_default="login")
-    password_verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

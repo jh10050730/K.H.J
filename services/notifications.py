@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 
 def notification_view(row):
-    return {"id": uid(row.id), "device_id": row.device_id, "cycle_id": uid(row.cycle_id) if row.cycle_id else None,
+    return {"id": uid(row.id), "device_id": row.device_id,
             "kind": row.kind, "message": row.message, "created_at": iso(row.created_at),
             "read_at": iso(row.read_at), "read": row.read_at is not None}
 

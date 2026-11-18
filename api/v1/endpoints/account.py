@@ -13,12 +13,11 @@ from auth.auth_admin import is_admin
 from auth.auth_session import get_current_user
 from config import BASE_DIR
 from database.connection import Create_db
-from models.account import Email_Verification, Login_Attempt, User_Profile, User_Settings
+from models.account import Email_Verification, User_Profile, User_Settings
 from models.favorite import Favorite
 from models.inquiry import Inquiry
 from models.notice import Notice
 from models.notification import Notification, Push_Token
-from models.operations import Cycle_User
 from models.session_model import Session_Model
 from models.subscribe import Subscribe
 from models.subscribe_log import Subscribe_log
@@ -103,7 +102,7 @@ def profile_image(db: Session = Depends(Create_db), user: Users = Depends(get_cu
 
 
 def settings_view(row):
-    names = ("notifications_enabled", "vibration_enabled", "theme", "completed", "paused", "stopped")
+    names = ("notifications_enabled", "completed", "paused", "stopped")
     return {name: getattr(row, name) for name in names}
 
 
@@ -138,12 +137,11 @@ def delete_account(data: password_schema, response: Response, db: Session = Depe
     if not password_hashing.verify(data.password, user.password_hash):
         raise HTTPException(403, "비밀번호가 일치하지 않습니다.")
     user_id, email = user.user_id, user.email
-    for model in (Notification, Push_Token, Inquiry, Cycle_User, User_Profile, User_Settings,
+    for model in (Notification, Push_Token, Inquiry, User_Profile, User_Settings,
                   Subscribe_log, Subscribe, Favorite, Session_Model):
         db.execute(delete(model).where(model.user_id == user_id))
     db.execute(update(Notice).where(Notice.author_id == user_id).values(author_id=None))
     db.execute(delete(Email_Verification).where(Email_Verification.email == email))
-    db.execute(delete(Login_Attempt).where(Login_Attempt.email == email))
     db.delete(user)
     db.commit()
     (UPLOADS / (uid(user_id) + ".png")).unlink(missing_ok=True)

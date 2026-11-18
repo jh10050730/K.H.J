@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, String, func
+from sqlalchemy import Double, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database.base import Base
@@ -17,7 +17,7 @@ class State(Base):
     )
 
     state: Mapped[str] = mapped_column(
-        String(9),
+        String(16),
         nullable=False,
         server_default="not_used",
     )
@@ -27,3 +27,8 @@ class State(Base):
         nullable=False,
         server_default=func.now(),
     )
+
+    elapsed_seconds: Mapped[int | None] = mapped_column(Integer)
+    remaining_seconds: Mapped[int | None] = mapped_column(Integer)
+    progress: Mapped[float | None] = mapped_column(Double)
+    sensor_error: Mapped[str | None] = mapped_column(String(255))

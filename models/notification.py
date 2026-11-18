@@ -17,7 +17,6 @@ class Notification(Base):
     id: Mapped[bytes] = mapped_column(BINARY(16), primary_key=True, default=lambda: uuid4().bytes)
     user_id: Mapped[bytes] = mapped_column(BINARY(16), ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
     device_id: Mapped[str] = mapped_column(String(24), ForeignKey("devices.device_id"))
-    cycle_id: Mapped[bytes | None] = mapped_column(BINARY(16), ForeignKey("drying_cycle.id"))
     event_key: Mapped[str] = mapped_column(String(128))
     kind: Mapped[str] = mapped_column(String(16))
     message: Mapped[str] = mapped_column(String(255))
