@@ -1,6 +1,5 @@
 from sqlalchemy import String, BINARY
 from sqlalchemy.orm import Mapped, mapped_column
-from uuid import uuid4
 
 
 from database.base import Base
@@ -10,8 +9,7 @@ class Users(Base):
 
     user_id: Mapped[bytes] = mapped_column(
         BINARY(16),
-        primary_key=True,
-        default=lambda: uuid4().bytes,
+        primary_key=True
     )
 
     email: Mapped[str] = mapped_column(

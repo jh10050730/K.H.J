@@ -1,6 +1,6 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
 
 #이메일 스키마
 class auth_email_schema(BaseModel):
-    email: EmailStr
+    email: str
 
