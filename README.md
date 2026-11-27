@@ -1,0 +1,43 @@
+# J.H.Y 백엔드
+
+기숙사 건조기의 현재 상태, 선택·취소, 관리자 점검 및 상태 변경 이력을 제공하는 FastAPI 서버입니다. 관리자와 일반 사용자는 같은 `POST /api/v1/users/login`을 사용합니다. 응답의 `is_admin`으로 권한을 알 수 있고 `GET /api/v1/users/me`로 로그인 세션을 확인할 수 있습니다.
+
+## 로컬 실행
+
+이 작업 폴더에 구성한 가상환경과 개발 DB를 다시 시작할 때는 아래 명령을 사용합니다.
+
+```powershell
+.\.venv-jhy\Scripts\python.exe scripts/local_mysql.py start
+$env:JHY_ENV_FILE = (Resolve-Path .env.local).Path
+.\.venv-jhy\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+처음 구성하는 환경에서는 Python 3.13을 준비하고 아래 명령을 실행합니다.
+
+```powershell
+py -3.13 -m venv .venv-jhy
+.\.venv-jhy\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv-jhy\Scripts\python.exe scripts/local_mysql.py setup
+$env:JHY_ENV_FILE = (Resolve-Path .env.local).Path
+.\.venv-jhy\Scripts\python.exe scripts/db.py init
+.\.venv-jhy\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+- API 문서는 `http://127.0.0.1:8000/docs`에서 확인합니다.
+- 프로젝트 전용 MySQL을 다시 시작하려면 `python scripts/local_mysql.py start`를 실행합니다. `status`와 `stop`은 해당 작업 폴더의 인스턴스를 대상으로 합니다.
+- Workbench의 Standard TCP/IP 연결에 호스트 `127.0.0.1`, 포트 `3307`, 사용자 `jhy_app`, 기본 스키마 `jhy_development`를 지정합니다. 암호는 생성된 `.env.local`의 `DB_PASSWORD`입니다.
+- 관리자 이메일은 기존 등록 계정의 이메일을 `ADMIN_EMAILS`에 쉼표로 구분해 설정한 후 서버를 재시작합니다. 공개 가입 요청에는 관리자 권한을 지정하는 필드가 없습니다.
+- 장치 등록 명령은 `python scripts/manage.py add-device <device_id> "<device_name>"`입니다. `PATCH /api/v1/state/{device_id}`는 등록된 장치의 상태를 받아 저장합니다. 로컬 실행은 루프백 주소에 바인딩합니다.
+- 실제 SMTP 발송에는 `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD`, `EMAIL_CODE_SECRET`가 필요합니다. 인증 상태는 프로세스 메모리에 저장되므로 단일 워커를 사용합니다. 프로세스가 재시작되면 인증번호를 다시 요청해야 합니다.
+
+## 스키마와 검증
+
+`scripts/db.py init`은 빈 스키마를 초기화합니다. 기존 스키마가 있으면 구조를 비교합니다. 신규 설치용 DDL은 [MySQL용 SQL](database/schema.sql)에서 확인할 수 있습니다. `scripts/db.py check`는 테이블, 컬럼, 기본 키와 외래 키를 SQLAlchemy 메타데이터와 비교합니다.
+
+```powershell
+.\.venv-jhy\Scripts\python.exe -m pytest -q
+$env:TEST_USE_MYSQL = '1'
+.\.venv-jhy\Scripts\python.exe -m pytest -q
+```
+
+기본 테스트는 SQLite를 사용합니다. MySQL 모드는 전용 `jhy_test` 스키마를 쓰고 SMTP 요청은 테스트 대역으로 확인합니다. 기능 범위와 API는 [구현 대조표](docs/implementation.md)에서 확인할 수 있습니다.

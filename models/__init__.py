@@ -1,0 +1,15 @@
+"""Explicit model registration for migrations and database tools."""
+from .devices import Devices
+from .inquiry import Inquiry
+from .notice import Notice
+from .session_model import Session_Model
+from .state import State
+from .state_log import State_log
+from .subscribe import Subscribe
+from .subscribe_log import Subscribe_log
+from .users import Users
+
+__all__ = [
+    "Users", "Devices", "State", "State_log", "Session_Model", "Subscribe", "Subscribe_log",
+    "Notice", "Inquiry",
+]

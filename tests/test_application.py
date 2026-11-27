@@ -1,0 +1,127 @@
+import pytest
+from sqlalchemy import func, inspect, select
+from sqlalchemy.exc import IntegrityError, OperationalError
+
+from conftest import PASSWORD, login, report, telemetry
+from database.connection import Create_db
+from main import app
+from models.inquiry import Inquiry
+from models.session_model import Session_Model
+from models.state import State
+from models.users import Users
+from services.common import utcnow
+
+
+def test_notice_crud_pinning_and_admin_authorization(client, users):
+    data = {"title": "점검 공지", "content": "점검합니다.", "pinned": False}
+    assert client.post("/api/v1/admin/notices", json=data).status_code == 401
+    login(client)
+    assert client.post("/api/v1/admin/notices", json=data).status_code == 403
+    client.cookies.clear()
+    login(client, "admin@example.com")
+    first = client.post("/api/v1/admin/notices", json=data).json()
+    pinned = client.post("/api/v1/admin/notices", json={**data, "title": "중요", "pinned": True}).json()
+    assert client.get("/api/v1/notices").json()[0]["id"] == pinned["id"]
+    url = "/api/v1/admin/notices/" + first["id"]
+    assert client.patch(url, json={"content": "수정되었습니다."}).json()["content"] == "수정되었습니다."
+    assert client.get("/api/v1/notices/" + first["id"]).status_code == 200
+    assert client.post("/api/v1/admin/notices", json={**data, "title": " "}).status_code == 422
+    assert client.delete(url).json()["success"] is True
+    assert client.get("/api/v1/notices/" + first["id"]).status_code == 404
+
+
+def test_inquiry_privacy_admin_filters_and_status(client, device, users):
+    login(client)
+    data = {"device_id": "dryer-01", "error_type": "센서 오류", "title": "확인 요청", "content": "장치 상태를 확인해 주세요."}
+    created = client.post("/api/v1/inquiries", json=data)
+    assert created.status_code == 200
+    inquiry_id = created.json()["id"]
+    assert client.get("/api/v1/inquiries").json()[0]["id"] == inquiry_id
+    client.cookies.clear()
+    login(client, "second@example.com")
+    assert client.get("/api/v1/inquiries").json() == []
+    client.cookies.clear()
+    login(client, "admin@example.com")
+    items = client.get("/api/v1/admin/inquiries?status=unread&device_id=dryer-01").json()
+    assert items[0]["reporter"]["name"] == users[0].name
+    assert client.get("/api/v1/admin/inquiries/" + inquiry_id).status_code == 200
+    assert client.patch("/api/v1/admin/inquiries/" + inquiry_id + "/status", json={"status": "resolved"}).json()["status"] == "resolved"
+    assert client.get("/api/v1/admin/inquiries?status=unread").json() == []
+    assert client.patch("/api/v1/admin/inquiries/" + inquiry_id + "/status", json={"status": "invalid"}).status_code == 422
+    assert client.post("/api/v1/inquiries", json={**data, "device_id": "missing"}).status_code == 404
+    without_title = {key: value for key, value in data.items() if key != "title"}
+    assert client.post("/api/v1/inquiries", json=without_title).status_code == 200
+
+
+def test_account_deletion_cleans_references_and_sessions(client, users, device, db):
+    login(client)
+    user_id = users[0].user_id
+    client.post("/api/v1/inquiries", json={"title": "문의", "content": "내용", "error_type": "기타"})
+    report(client, telemetry())
+    client.post("/api/v1/subscribe/add", json={"device_id": "dryer-01"})
+    assert client.request("DELETE", "/api/v1/users/me", json={"password": "wrong"}).status_code == 403
+    result = client.request("DELETE", "/api/v1/users/me", json={"password": PASSWORD})
+    assert result.status_code == 200
+    assert db.get(Users, user_id) is None
+    assert db.scalar(select(func.count()).select_from(Session_Model).where(Session_Model.user_id == user_id)) == 0
+    assert db.scalar(select(func.count()).select_from(Inquiry).where(Inquiry.user_id == user_id)) == 0
+    assert db.get(State, "dryer-01") is not None
+    assert client.get("/api/v1/users/me").status_code == 401
+
+
+def test_foreign_keys_are_enforced(db):
+    db.add(State(device_id="missing-device", state="used", updated_at=utcnow()))
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()
+
+
+def test_database_error_is_sanitized(client):
+    def failed_db():
+        raise OperationalError("SELECT secret", {"password": "do-not-expose"}, Exception("private-error"))
+    app.dependency_overrides[Create_db] = failed_db
+    response = client.get("/api/v1/state/all")
+    assert response.status_code == 503
+    assert "secret" not in response.text and "do-not-expose" not in response.text
+
+
+def test_health_info_and_empty_lists(client):
+    assert client.get("/health").json()["status"] == "ok"
+    assert client.get("/api/v1/info").json()["poll_interval_seconds"] == 5
+    assert client.get("/api/v1/notices").json() == []
+    assert client.get("/api/v1/devices").json() == []
+
+
+def test_profile_updates_only_name_and_student_number(client, users):
+    login(client)
+    before = client.get("/api/v1/users/me").json()
+    assert set(before) == {"user_id", "name", "email", "number", "is_admin"}
+    response = client.patch("/api/v1/users/me", json={"name": "새 이름", "number": "2345"})
+    assert response.status_code == 200
+    assert response.json()["name"] == "새 이름"
+    assert response.json()["number"] == "2345"
+    assert client.patch("/api/v1/users/me", json={"number": "123456"}).status_code == 422
+    assert client.patch("/api/v1/users/me", json={"image_url": "https://example.com/img.png"}).status_code == 422
+
+
+def test_removed_features_have_no_routes_or_tables(client, db):
+    schema = app.openapi()
+    paths = schema["paths"]
+    removed_routes = (
+        "/faverite", "/favorites", "/devices/{device_id}/door", "/guide", "/admin/login",
+        "/devices/{device_id}/events", "/users/me/history", "/users/me/history/{cycle_id}",
+        "/users/me/image", "/users/me/settings", "/users/me/push-tokens",
+        "/notifications", "/notifications/stream", "/notifications/{notification_id}/read",
+    )
+    assert all("/api/v1" + path not in paths for path in removed_routes)
+    assert "DeviceKey" not in schema["components"]["securitySchemes"]
+    fields = schema["components"]["schemas"]["Device_State"]["properties"]
+    assert not {"door_open", "event_id", "progress"} & fields.keys()
+
+    inspector = inspect(db.connection())
+    assert set(inspector.get_table_names()) == {
+        "users", "session", "devices", "state", "state_log", "subscribe", "subscribe_log", "notice", "inquiry",
+    }
+    assert {column["name"] for column in inspector.get_columns("state")} == {
+        "device_id", "state", "updated_at", "unavailable", "unavailable_reason", "last_seen_at", "sensor_error",
+    }

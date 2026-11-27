@@ -1,4 +1,8 @@
 venv/
+.venv/
+.venv-jhy/
+.local/
+.env.local
 __pycache__/
 *.pyc
 *.pyo
