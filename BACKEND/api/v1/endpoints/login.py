@@ -1,0 +1,38 @@
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pwdlib import PasswordHash
+from pwdlib.exceptions import UnknownHashError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from auth.auth_admin import is_admin
+from auth.auth_session import create_session
+from database.connection import Create_db
+from models.users import Users
+from Schemas.login_schema import LoginResponse, loginData
+
+router_login = APIRouter()
+password_hashing = PasswordHash.recommended()
+_dummy_hash = password_hashing.hash("timing-padding-password")
+_invalid = "아이디 또는 비밀번호가 올바르지 않습니다. 입력한 정보를 다시 확인해 주세요."
+
+
+def authenticate(login_data: loginData, db: Session) -> Users:
+    email = str(login_data.email).lower()
+    user = db.scalar(select(Users).where(Users.email == email).with_for_update())
+    if user is None:
+        password_hashing.verify(login_data.password, _dummy_hash)
+        raise HTTPException(401, _invalid)
+    try:
+        valid = password_hashing.verify(login_data.password, user.password_hash)
+    except (ValueError, UnknownHashError):
+        valid = False
+    if not valid:
+        raise HTTPException(401, _invalid)
+    return user
+
+
+@router_login.post("/api/v1/users/login", summary="관리자·일반 사용자 공통 로그인")
+def login(login_data: loginData, response: Response, db: Session = Depends(Create_db)) -> LoginResponse:
+    user = authenticate(login_data, db)
+    create_session(user, response, db)
+    return LoginResponse(message="로그인 성공", is_admin=is_admin(user))

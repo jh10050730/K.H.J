@@ -1,0 +1,17 @@
+venv/
+.venv/
+.venv-jhy/
+.local/
+.env.local
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+.env
+
+.git/
+.gitignore
+
+.pytest_cache/
+test/

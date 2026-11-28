@@ -1,0 +1,68 @@
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pwdlib import PasswordHash
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
+
+from auth.auth_admin import is_admin
+from auth.auth_email import clear_email_verifications
+from auth.auth_session import get_current_user
+from database.connection import Create_db
+from models.inquiry import Inquiry
+from models.notice import Notice
+from models.session_model import Session_Model
+from models.subscribe import Subscribe
+from models.subscribe_log import Subscribe_log
+from models.users import Users
+from Schemas.application import ProfilePatch
+from Schemas.auth_password import password_schema
+from services.common import uid
+
+router_account = APIRouter()
+password_hashing = PasswordHash.recommended()
+
+
+def lock_user(db: Session, user: Users) -> Users:
+    current = db.scalar(select(Users).where(Users.user_id == user.user_id)
+                        .with_for_update().execution_options(populate_existing=True))
+    if current is None:
+        raise HTTPException(401, "유효하지 않거나 만료된 세션입니다.")
+    return current
+
+
+def profile_view(user: Users) -> dict:
+    return {"user_id": uid(user.user_id), "email": user.email, "name": user.name,
+            "number": user.number, "is_admin": is_admin(user)}
+
+
+@router_account.get("/api/v1/users/me")
+def profile(user: Users = Depends(get_current_user)):
+    return profile_view(user)
+
+
+@router_account.patch("/api/v1/users/me")
+def update_profile(data: ProfilePatch, db: Session = Depends(Create_db), user: Users = Depends(get_current_user)):
+    user = lock_user(db, user)
+    if data.name is not None:
+        user.name = data.name
+    if data.number is not None:
+        user.number = data.number
+    db.commit()
+    return profile_view(user)
+
+
+@router_account.delete("/api/v1/users/me")
+def delete_account(data: password_schema, response: Response, db: Session = Depends(Create_db),
+                   user: Users = Depends(get_current_user)):
+    user = lock_user(db, user)
+    if not password_hashing.verify(data.password, user.password_hash):
+        raise HTTPException(403, "비밀번호가 일치하지 않습니다.")
+    user_id, email = user.user_id, user.email
+    for model in (Inquiry, Subscribe_log, Subscribe, Session_Model):
+        db.execute(delete(model).where(model.user_id == user_id))
+    db.execute(update(Notice).where(Notice.author_id == user_id).values(author_id=None))
+    db.delete(user)
+    db.commit()
+    clear_email_verifications(email)
+    response.delete_cookie("session_id", path="/")
+    response.delete_cookie("Session_id", path="/")
+    return {"success": True, "message": "회원탈퇴가 완료되었습니다."}
