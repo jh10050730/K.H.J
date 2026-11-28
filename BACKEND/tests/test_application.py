@@ -108,7 +108,7 @@ def test_removed_features_have_no_routes_or_tables(client, db):
     schema = app.openapi()
     paths = schema["paths"]
     removed_routes = (
-        "/faverite", "/favorites", "/devices/{device_id}/door", "/guide", "/admin/login",
+        "/devices/{device_id}/door", "/guide", "/admin/login",
         "/devices/{device_id}/events", "/users/me/history", "/users/me/history/{cycle_id}",
         "/users/me/image", "/users/me/settings", "/users/me/push-tokens",
         "/notifications", "/notifications/stream", "/notifications/{notification_id}/read",
@@ -121,6 +121,7 @@ def test_removed_features_have_no_routes_or_tables(client, db):
     inspector = inspect(db.connection())
     assert set(inspector.get_table_names()) == {
         "users", "session", "devices", "state", "state_log", "subscribe", "subscribe_log", "notice", "inquiry",
+        "favorite",
     }
     assert {column["name"] for column in inspector.get_columns("state")} == {
         "device_id", "state", "updated_at", "unavailable", "unavailable_reason", "last_seen_at", "sensor_error",

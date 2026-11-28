@@ -131,11 +131,13 @@ def test_expired_and_legacy_sessions(client, users, db):
     assert db.get(Session_Model, token) is None
 
 
-def test_login_accepts_correct_password_after_failed_attempts(client, users):
-    for _ in range(11):
+def test_login_accepts_correct_password_below_failure_limit(client, users, db):
+    for _ in range(9):
         response = client.post("/api/v1/users/login", json={"email": users[0].email, "password": "bad"})
         assert response.status_code == 401
     login(client)
+    db.refresh(users[0])
+    assert users[0].failed_login_count == 0 and users[0].locked_until is None
 
 
 def test_password_change_requires_recent_password_authentication(client, users, db):

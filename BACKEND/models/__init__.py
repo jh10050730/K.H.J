@@ -1,5 +1,6 @@
 """Explicit model registration for migrations and database tools."""
 from .devices import Devices
+from .favorite import Favorite
 from .inquiry import Inquiry
 from .notice import Notice
 from .session_model import Session_Model
@@ -11,5 +12,5 @@ from .users import Users
 
 __all__ = [
     "Users", "Devices", "State", "State_log", "Session_Model", "Subscribe", "Subscribe_log",
-    "Notice", "Inquiry",
+    "Notice", "Inquiry", "Favorite",
 ]

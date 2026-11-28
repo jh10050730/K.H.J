@@ -39,8 +39,7 @@
     "name": "건조기  즐겨 찾기 추가",
     "method": "POST",
     "path": "/api/v1/faverite",
-    "source": "https://app.notion.com/p/51a324836d4f83f8ad000183533aabd7",
-    "retired": true
+    "source": "https://app.notion.com/p/51a324836d4f83f8ad000183533aabd7"
   },
   {
     "name": "사용자 로그아웃",

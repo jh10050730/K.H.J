@@ -7,6 +7,7 @@ from auth.auth_admin import is_admin
 from auth.auth_email import clear_email_verifications
 from auth.auth_session import get_current_user
 from database.connection import Create_db
+from models.favorite import Favorite
 from models.inquiry import Inquiry
 from models.notice import Notice
 from models.session_model import Session_Model
@@ -44,7 +45,10 @@ def update_profile(data: ProfilePatch, db: Session = Depends(Create_db), user: U
     user = lock_user(db, user)
     if data.name is not None:
         user.name = data.name
-    if data.number is not None:
+    if data.number is not None and data.number != user.number:
+        taken = db.scalar(select(Users.user_id).where(Users.number == data.number, Users.user_id != user.user_id))
+        if taken is not None:
+            raise HTTPException(409, "이미 등록된 학번입니다.")
         user.number = data.number
     db.commit()
     return profile_view(user)
@@ -57,7 +61,7 @@ def delete_account(data: password_schema, response: Response, db: Session = Depe
     if not password_hashing.verify(data.password, user.password_hash):
         raise HTTPException(403, "비밀번호가 일치하지 않습니다.")
     user_id, email = user.user_id, user.email
-    for model in (Inquiry, Subscribe_log, Subscribe, Session_Model):
+    for model in (Inquiry, Subscribe_log, Subscribe, Favorite, Session_Model):
         db.execute(delete(model).where(model.user_id == user_id))
     db.execute(update(Notice).where(Notice.author_id == user_id).values(author_id=None))
     db.delete(user)

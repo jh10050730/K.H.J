@@ -18,6 +18,8 @@ def signup(User_data: SignupData, db: Session = Depends(Create_db)):
     email = str(User_data.email).lower()
     if db.scalar(select(Users.user_id).where(Users.email == email)) is not None:
         raise HTTPException(409, "이미 사용중인 이메일입니다.")
+    if db.scalar(select(Users.user_id).where(Users.number == User_data.number)) is not None:
+        raise HTTPException(409, "이미 등록된 학번입니다.")
 
     with consume_email_verification(email) as verification:
         if not verification["success"]:
@@ -28,6 +30,6 @@ def signup(User_data: SignupData, db: Session = Depends(Create_db)):
             db.commit()
         except IntegrityError:
             db.rollback()
-            raise HTTPException(409, "이미 사용중인 이메일입니다.") from None
+            raise HTTPException(409, "이미 사용중인 이메일 또는 학번입니다.") from None
 
     return {"success": True, "message": "회원가입이 완료되었습니다."}

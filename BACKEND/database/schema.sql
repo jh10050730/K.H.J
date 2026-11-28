@@ -11,9 +11,20 @@ CREATE TABLE users (
 	password_hash VARCHAR(255) NOT NULL,
 	name VARCHAR(24) NOT NULL,
 	number VARCHAR(4) NOT NULL,
+	failed_login_count INTEGER NOT NULL DEFAULT '0',
+	locked_until DATETIME(6),
 	PRIMARY KEY (user_id),
 	UNIQUE (email),
-	UNIQUE (password_hash)
+	UNIQUE (password_hash),
+	UNIQUE (number)
+);
+
+CREATE TABLE favorite (
+	device_id VARCHAR(24) NOT NULL,
+	user_id BINARY(16) NOT NULL,
+	PRIMARY KEY (device_id, user_id),
+	FOREIGN KEY(device_id) REFERENCES devices (device_id),
+	FOREIGN KEY(user_id) REFERENCES users (user_id)
 );
 
 CREATE TABLE inquiry (

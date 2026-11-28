@@ -32,7 +32,7 @@ $env:JHY_ENV_FILE = (Resolve-Path .env.local).Path
 
 ## 스키마와 검증
 
-`scripts/db.py init`은 빈 스키마를 초기화합니다. 기존 스키마가 있으면 구조를 비교합니다. 신규 설치용 DDL은 [MySQL용 SQL](database/schema.sql)에서 확인할 수 있습니다. `scripts/db.py check`는 테이블, 컬럼, 기본 키와 외래 키를 SQLAlchemy 메타데이터와 비교합니다.
+`scripts/db.py init`은 빈 스키마를 초기화합니다. 이전 스키마로 만든 DB는 `database/migrations/`의 SQL을 순서대로 적용합니다. 기존 스키마가 있으면 구조를 비교합니다. 신규 설치용 DDL은 [MySQL용 SQL](database/schema.sql)에서 확인할 수 있습니다. `scripts/db.py check`는 테이블, 컬럼, 기본 키와 외래 키를 SQLAlchemy 메타데이터와 비교합니다.
 
 ```powershell
 .\.venv-jhy\Scripts\python.exe -m pytest -q

@@ -70,6 +70,8 @@ def change_password(request: Request, response: Response, user_want: new_passwor
     ):
         raise HTTPException(403, "기존 비밀번호 인증이 필요합니다.")
     user.password_hash = password_hashing.hash(user_want.password)
+    user.failed_login_count = 0  # 비밀번호를 바꾸면 로그인 잠금도 풀린다.
+    user.locked_until = None
     db.execute(delete(Session_Model).where(Session_Model.user_id == user.user_id))
     db.commit()
     response.delete_cookie("session_id", path="/")

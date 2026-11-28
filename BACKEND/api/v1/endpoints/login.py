@@ -1,3 +1,7 @@
+import math
+import os
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pwdlib import PasswordHash
 from pwdlib.exceptions import UnknownHashError
@@ -9,11 +13,35 @@ from auth.auth_session import create_session
 from database.connection import Create_db
 from models.users import Users
 from Schemas.login_schema import LoginResponse, loginData
+from services.common import utc, utcnow
 
 router_login = APIRouter()
 password_hashing = PasswordHash.recommended()
 _dummy_hash = password_hashing.hash("timing-padding-password")
 _invalid = "아이디 또는 비밀번호가 올바르지 않습니다. 입력한 정보를 다시 확인해 주세요."
+
+
+def login_failure_limit() -> int:
+    return int(os.getenv("LOGIN_FAILURE_LIMIT", "10"))
+
+
+def login_lock_minutes() -> int:
+    return int(os.getenv("LOGIN_LOCK_MINUTES", "10"))
+
+
+def locked_error(seconds: float) -> HTTPException:
+    seconds = max(1, math.ceil(seconds))
+    minutes = math.ceil(seconds / 60)
+    return HTTPException(
+        429,
+        f"비밀번호를 {login_failure_limit()}회 이상 잘못 입력해 로그인이 잠겼습니다. {minutes}분 후 다시 시도해 주세요.",
+        headers={"Retry-After": str(seconds)},
+    )
+
+
+def clear_login_failures(user: Users) -> None:
+    user.failed_login_count = 0
+    user.locked_until = None
 
 
 def authenticate(login_data: loginData, db: Session) -> Users:
@@ -22,12 +50,31 @@ def authenticate(login_data: loginData, db: Session) -> Users:
     if user is None:
         password_hashing.verify(login_data.password, _dummy_hash)
         raise HTTPException(401, _invalid)
+
+    now = utcnow()
+    if user.locked_until is not None:
+        remaining = (utc(user.locked_until) - now).total_seconds()
+        if remaining > 0:
+            db.rollback()
+            raise locked_error(remaining)
+        clear_login_failures(user)  # 잠금 시간이 지나면 횟수를 처음부터 다시 센다.
+
     try:
         valid = password_hashing.verify(login_data.password, user.password_hash)
     except (ValueError, UnknownHashError):
         valid = False
+
     if not valid:
+        user.failed_login_count = (user.failed_login_count or 0) + 1
+        if user.failed_login_count >= login_failure_limit():
+            user.failed_login_count = 0
+            user.locked_until = now + timedelta(minutes=login_lock_minutes())
+            db.commit()
+            raise locked_error(login_lock_minutes() * 60)
+        db.commit()
         raise HTTPException(401, _invalid)
+
+    clear_login_failures(user)  # create_session()이 함께 커밋한다.
     return user
 
 

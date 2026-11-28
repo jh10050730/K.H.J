@@ -16,6 +16,7 @@ from api.v1.endpoints.devices import router_devices
 from api.v1.endpoints.notices import router_notices
 from api.v1.endpoints.inquiries import router_inquiries
 from api.v1.endpoints.info import router_info
+from api.v1.endpoints.favorites import router_favorites
 
 logger = logging.getLogger(__name__)
 #--------------------------------
@@ -37,6 +38,7 @@ app.include_router(router_devices)
 app.include_router(router_notices)
 app.include_router(router_inquiries)
 app.include_router(router_info)
+app.include_router(router_favorites)
 
 
 @app.exception_handler(SQLAlchemyError)

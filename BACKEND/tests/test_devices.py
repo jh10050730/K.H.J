@@ -48,8 +48,12 @@ def test_late_measurement_preserves_latest_state_and_log(client, device, db):
     assert report(client, future).status_code == 422
 
 
-@pytest.mark.parametrize("end_state,duration", [("not_used", 3600), ("stopped", 3600), ("completed", 5)])
-def test_device_reported_end_state_releases_subscription(client, device, users, db, end_state, duration):
+@pytest.mark.parametrize("reported,duration,end_state", [
+    ("not_used", 3600, "completed"), ("stopped", 3600, "completed"), ("completed", 5, "stopped"),
+    ("not_used", 40 * 60 - 1, "stopped"), ("not_used", 40 * 60, "completed"),
+])
+def test_run_end_releases_subscription_and_is_judged_by_duration(client, device, users, db,
+                                                                 reported, duration, end_state):
     now = utcnow()
     assert report(client, telemetry(measured_at=iso(now - timedelta(seconds=duration)))).status_code == 200
     login(client)
@@ -57,7 +61,10 @@ def test_device_reported_end_state_releases_subscription(client, device, users, 
     client.cookies.clear()
     login(client, users[1].email)
     assert client.post("/api/v1/subscribe/add", json={"device_id": "dryer-01"}).status_code == 409
-    assert report(client, telemetry(end_state, measured_at=iso(now))).status_code == 200
+    response = report(client, telemetry(reported, measured_at=iso(now)))
+    assert response.status_code == 200
+    assert response.json()["data"]["state"] == end_state
+    assert response.json()["data"]["reported_state"] == reported
     assert db.scalar(select(func.count()).select_from(Subscribe)) == 0
     assert db.scalar(select(Subscribe_log).where(Subscribe_log.state == "not_subscribed")) is not None
     status = client.get("/api/v1/devices/dryer-01").json()
