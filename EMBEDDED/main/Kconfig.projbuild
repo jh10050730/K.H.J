@@ -1,0 +1,94 @@
+menu "K.H.J Dryer Monitor"
+
+    config KHJ_WIFI_SSID
+        string "Wi-Fi SSID"
+        default ""
+        help
+            Name of the Wi-Fi network the ESP32 joins.
+
+    config KHJ_WIFI_PASSWORD
+        string "Wi-Fi password"
+        default ""
+        help
+            Leave empty for an open network.
+
+    config KHJ_SERVER_URL
+        string "Backend base URL"
+        default "http://192.168.0.10:8000"
+        help
+            Backend address without a trailing slash, for example
+            http://192.168.0.10:8000 or https://example.school.ac.kr.
+            The device sends PATCH <URL>/api/v1/state/<device ID>.
+
+    config KHJ_DEVICE_ID
+        string "Device ID"
+        default "dryer-01"
+        help
+            Device ID registered on the backend (scripts/manage.py add-device).
+            Use letters, digits, '-' or '_' only.
+
+    config KHJ_DEVICE_KEY
+        string "Device key (X-Device-Key)"
+        default ""
+        help
+            Key issued by the backend for this device
+            (POST /api/v1/admin/devices/<id>/key or scripts/manage.py rotate-key).
+
+    config KHJ_CURRENT_ADC_CHANNEL
+        int "Current sensor ADC1 channel"
+        range 0 7
+        default 6
+        help
+            ADC1 channel of the SCT-013-030 output. Channel 6 is GPIO34 on ESP32.
+
+    config KHJ_I2C_SDA_GPIO
+        int "ADXL345 I2C SDA GPIO"
+        default 21
+
+    config KHJ_I2C_SCL_GPIO
+        int "ADXL345 I2C SCL GPIO"
+        default 22
+
+    config KHJ_CURRENT_THRESHOLD_MA
+        int "Current detection threshold (mA RMS)"
+        range 0 30000
+        default 500
+        help
+            Current at or above this value counts as "current detected".
+            Calibrate on the real dryer.
+
+    config KHJ_VIBRATION_THRESHOLD_MG
+        int "Vibration detection threshold (mg, std. deviation)"
+        range 1 2000
+        default 30
+        help
+            Standard deviation of the acceleration magnitude over one window.
+            At or above this value counts as "vibration detected".
+
+    config KHJ_START_CONFIRM_SEC
+        int "Seconds of current+vibration before 'used'"
+        range 0 600
+        default 10
+
+    config KHJ_PAUSE_GRACE_SEC
+        int "Seconds without detection before 'paused'"
+        range 0 600
+        default 10
+
+    config KHJ_STOP_CONFIRM_SEC
+        int "Seconds without detection before the run ends"
+        range 1 3600
+        default 60
+        help
+            After this long without current+vibration the device reports
+            'not_used'. The server then judges completed/stopped by run time.
+
+    config KHJ_REPORT_INTERVAL_SEC
+        int "Heartbeat interval (seconds)"
+        range 2 110
+        default 10
+        help
+            The state is also sent immediately when it changes. Keep this below
+            the backend's DEVICE_STALE_SECONDS (120) so the device stays online.
+
+endmenu
