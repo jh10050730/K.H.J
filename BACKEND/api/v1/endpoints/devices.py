@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from models.state import State
 from models.state_log import State_log
 from Schemas.application import AvailabilityPatch
 from services.common import iso, utcnow
+from services.device_keys import issue_device_key
 from services.devices import device_view, locked_device, locked_state
 
 router_devices = APIRouter()
@@ -71,3 +72,14 @@ def admin_history(device_id: str, limit: int = Query(50, ge=1, le=100), offset: 
     return {"state_changes": [{"id": log.state_log_id, "state": log.state,
                                "created_at": iso(log.created_at),
                                "unavailable_reason": log.unavailable_reason} for log in logs]}
+
+
+@router_devices.post("/api/v1/admin/devices/{device_id}/key", dependencies=[Depends(get_admin)],
+                     summary="장치 인증키 발급·재발급")
+def rotate_device_key(device_id: str, response: Response, db: Session = Depends(Create_db)):
+    device = locked_device(db, device_id)
+    key = issue_device_key(device)
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return {"device_id": device_id, "device_key": key,
+            "message": "새 장치 인증키입니다. 다시 볼 수 없으니 ESP32에 바로 설정해 주세요. 이전 키는 더 이상 쓸 수 없습니다."}

@@ -1,6 +1,6 @@
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pytest
 from dotenv import dotenv_values
@@ -22,9 +22,11 @@ from models.devices import Devices
 from models.state import State
 from models.users import Users
 from services.common import utcnow
+from services.device_keys import hash_device_key
 
 PASSWORD = "TestPassword-123!"
 PASSWORD_HASH = PasswordHash.recommended().hash(PASSWORD)
+DEVICE_KEY = "test-device-key"
 
 
 @pytest.fixture(scope="session")
@@ -110,7 +112,7 @@ def users(db):
 
 @pytest.fixture
 def device(db):
-    row = Devices(device_id="dryer-01", device_name="1번 건조기")
+    row = Devices(device_id="dryer-01", device_name="1번 건조기", device_key_hash=hash_device_key(DEVICE_KEY))
     db.add(row)
     db.flush()
     db.add(State(device_id=row.device_id, state="not_used", updated_at=utcnow()))
@@ -129,5 +131,6 @@ def telemetry(state="used", **extra):
             "V_Data_before": [0, 0, 1], "V_Data_After": [1, 0, 1], "C_Data": "16.6", **extra}
 
 
-def report(client, body):
-    return client.patch("/api/v1/state/dryer-01", json=body)
+def report(client, body, key=DEVICE_KEY, device_id="dryer-01"):
+    headers = {"X-Device-Key": key} if key is not None else {}
+    return client.patch("/api/v1/state/" + device_id, json=body, headers=headers)

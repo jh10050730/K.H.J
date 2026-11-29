@@ -114,7 +114,6 @@ def test_removed_features_have_no_routes_or_tables(client, db):
         "/notifications", "/notifications/stream", "/notifications/{notification_id}/read",
     )
     assert all("/api/v1" + path not in paths for path in removed_routes)
-    assert "DeviceKey" not in schema["components"]["securitySchemes"]
     fields = schema["components"]["schemas"]["Device_State"]["properties"]
     assert not {"door_open", "event_id", "progress"} & fields.keys()
 

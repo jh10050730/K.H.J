@@ -26,7 +26,7 @@ def test_active_notion_contract_is_preserved():
         exposed = endpoint["method"].lower() in paths.get(endpoint["path"], {})
         assert exposed is not endpoint.get("retired", False)
     assert paths["/api/v1/users/me"]["get"]["security"] == [{"SessionCookie": []}]
-    assert "security" not in paths["/api/v1/state/{device_id}"]["patch"]
+    assert paths["/api/v1/state/{device_id}"]["patch"]["security"] == [{"DeviceKey": []}]
 
 
 def test_login_completes_within_documented_budget(client, users):

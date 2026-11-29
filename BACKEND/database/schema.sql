@@ -1,6 +1,7 @@
 CREATE TABLE devices (
 	device_id VARCHAR(24) NOT NULL,
 	device_name VARCHAR(24) NOT NULL,
+	device_key_hash VARCHAR(64),
 	PRIMARY KEY (device_id),
 	UNIQUE (device_name)
 );
