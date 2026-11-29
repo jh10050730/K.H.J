@@ -41,13 +41,37 @@ menu "K.H.J Dryer Monitor"
         help
             ADC1 channel of the SCT-013-030 output. Channel 6 is GPIO34 on ESP32.
 
+    choice KHJ_ACCEL
+        prompt "Accelerometer (vibration sensor)"
+        default KHJ_ACCEL_AUTO
+        help
+            The team spec uses an MPU6050; the project plan lists an ADXL345.
+            Auto detection tries MPU6050 (0x68, 0x69) and then ADXL345 (0x53, 0x1D).
+
+        config KHJ_ACCEL_AUTO
+            bool "Auto-detect MPU6050 or ADXL345"
+        config KHJ_ACCEL_MPU6050
+            bool "MPU6050 only"
+        config KHJ_ACCEL_ADXL345
+            bool "ADXL345 only"
+    endchoice
+
     config KHJ_I2C_SDA_GPIO
-        int "ADXL345 I2C SDA GPIO"
+        int "Accelerometer I2C SDA GPIO"
         default 21
 
     config KHJ_I2C_SCL_GPIO
-        int "ADXL345 I2C SCL GPIO"
+        int "Accelerometer I2C SCL GPIO"
         default 22
+
+    config KHJ_SENSOR_RETRY_COUNT
+        int "Consecutive sensor read failures before 'error'"
+        range 1 30
+        default 3
+        help
+            A failed or out-of-range reading is retried on the next measurement
+            (every 2 seconds). Only after this many failures in a row does the
+            device report 'error'.
 
     config KHJ_CURRENT_THRESHOLD_MA
         int "Current detection threshold (mA RMS)"
@@ -82,6 +106,14 @@ menu "K.H.J Dryer Monitor"
         help
             After this long without current+vibration the device reports
             'not_used'. The server then judges completed/stopped by run time.
+
+    config KHJ_NTP_SERVER
+        string "NTP server"
+        default "pool.ntp.org"
+        help
+            Used to attach the measurement time (measured_at) to each report,
+            so reports sent late after a network outage keep their real time.
+            If the network blocks NTP, reports are still sent without it.
 
     config KHJ_REPORT_INTERVAL_SEC
         int "Heartbeat interval (seconds)"
