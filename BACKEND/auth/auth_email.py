@@ -1,16 +1,22 @@
-from contextlib import contextmanager
-from dataclasses import dataclass
-from email.message import EmailMessage
 import hashlib
 import hmac
+import json
 import os
 import secrets
 import smtplib
 import ssl
+import urllib.request
+from contextlib import contextmanager
+from dataclasses import dataclass
+from email.message import EmailMessage
 from threading import Lock
 from time import monotonic
 
 from fastapi import HTTPException
+
+# Render 무료 플랜처럼 SMTP 포트(25·465·587)가 막힌 곳에서는 HTTPS(443)로 보내는 Brevo API를 쓴다.
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
+_MAIL_SUBJECT = "J.H.Y-이메일 인증번호"
 
 # The verification store belongs to one API process.
 _lock = Lock()
@@ -41,12 +47,46 @@ def code_digest(email: str, purpose: str, code: str) -> str:
     return hmac.new(secret.encode(), f"{email}:{purpose}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
+def _mail_transport() -> tuple[str, str, str]:
+    """(방식, 보내는 주소, 비밀값). BREVO_API_KEY가 있으면 Brevo API, 없으면 Gmail SMTP."""
+    api_key = os.getenv("BREVO_API_KEY")
+    sender = os.getenv("MAIL_FROM") or os.getenv("GMAIL_ADDRESS")
+    if api_key:
+        if sender:
+            return "brevo", sender, api_key
+    else:
+        password = os.getenv("GMAIL_APP_PASSWORD")
+        if sender and password:
+            return "smtp", sender, password
+    raise HTTPException(503, "메일 발송 설정이 필요합니다.")
+
+
+def _send_mail(transport: tuple[str, str, str], to: str, body: str) -> None:
+    kind, sender, secret = transport
+    if kind == "brevo":
+        payload = {
+            "sender": {"name": os.getenv("MAIL_FROM_NAME") or "K.H.J", "email": sender},
+            "to": [{"email": to}],
+            "subject": _MAIL_SUBJECT,
+            "textContent": body,
+        }
+        request = urllib.request.Request(
+            BREVO_URL, data=json.dumps(payload).encode(), method="POST",
+            headers={"api-key": secret, "Content-Type": "application/json", "Accept": "application/json"})
+        # 4xx·5xx는 urllib.error.HTTPError(OSError)로 올라온다.
+        with urllib.request.urlopen(request, timeout=10):
+            return
+    message = EmailMessage()
+    message["From"], message["To"], message["Subject"] = sender, to, _MAIL_SUBJECT
+    message.set_content(body)
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context(), timeout=10) as smtp:
+        smtp.login(sender, secret)
+        smtp.send_message(message)
+
+
 def make_and_send_email_number(email: str, purpose: str = "signup"):
     email = str(email).lower()
-    sender = os.getenv("GMAIL_ADDRESS")
-    password = os.getenv("GMAIL_APP_PASSWORD")
-    if not sender or not password:
-        raise HTTPException(503, "메일 발송 설정이 필요합니다.")
+    transport = _mail_transport()
 
     key = email, purpose
     code = f"{secrets.randbelow(1_000_000):06d}"
@@ -65,12 +105,7 @@ def make_and_send_email_number(email: str, purpose: str = "signup"):
         _verifications[key] = record
 
     try:
-        message = EmailMessage()
-        message["From"], message["To"], message["Subject"] = sender, email, "J.H.Y-이메일 인증번호"
-        message.set_content("인증 번호는 " + code + " 입니다.")
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context(), timeout=10) as smtp:
-            smtp.login(sender, password)
-            smtp.send_message(message)
+        _send_mail(transport, email, "인증 번호는 " + code + " 입니다.")
     except BaseException as error:
         with _lock:
             if _verifications.get(key) is record:

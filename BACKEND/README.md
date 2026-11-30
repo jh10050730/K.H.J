@@ -29,7 +29,10 @@ $env:JHY_ENV_FILE = (Resolve-Path .env.local).Path
 - 관리자 이메일은 기존 등록 계정의 이메일을 `ADMIN_EMAILS`에 쉼표로 구분해 설정한 후 서버를 재시작합니다. 공개 가입 요청에는 관리자 권한을 지정하는 필드가 없습니다.
 - 장치 등록 명령은 `python scripts/manage.py add-device <device_id> "<device_name>"`입니다. 등록할 때 장치 인증키가 한 번 출력됩니다. 키를 잃어버리면 `python scripts/manage.py rotate-key <device_id>` 또는 관리자 API `POST /api/v1/admin/devices/{device_id}/key`로 새로 발급합니다.
 - ESP32는 `PATCH /api/v1/state/{device_id}`에 `X-Device-Key: <장치 인증키>` 헤더를 붙여 상태를 보냅니다. 키가 없거나 틀리면 `401`입니다. 로컬 실행은 루프백 주소에 바인딩합니다.
-- 실제 SMTP 발송에는 `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD`, `EMAIL_CODE_SECRET`가 필요합니다. 인증 상태는 프로세스 메모리에 저장되므로 단일 워커를 사용합니다. 프로세스가 재시작되면 인증번호를 다시 요청해야 합니다.
+- 인증 메일은 두 가지 방식으로 보낼 수 있습니다. 둘 다 `EMAIL_CODE_SECRET`가 필요합니다.
+  - **Brevo API(HTTPS):** `BREVO_API_KEY`와 보내는 주소 `MAIL_FROM`(Brevo에서 인증한 주소, 없으면 `GMAIL_ADDRESS`)을 설정합니다. 보내는 사람 이름은 `MAIL_FROM_NAME`(기본 `K.H.J`)입니다. Render 무료 플랜처럼 SMTP 포트(25·465·587)가 막힌 서버에서는 이 방식을 씁니다.
+  - **Gmail SMTP:** `BREVO_API_KEY`가 없으면 `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD`로 `smtp.gmail.com:465`에 보냅니다.
+- 인증 상태는 프로세스 메모리에 저장되므로 단일 워커를 사용합니다. 프로세스가 재시작되면 인증번호를 다시 요청해야 합니다.
 
 ## 스키마와 검증
 
