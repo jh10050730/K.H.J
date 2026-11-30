@@ -81,7 +81,7 @@ def fake_smtp(monkeypatch):
             messages.append(message)
     monkeypatch.setenv("GMAIL_ADDRESS", "sender@example.com")
     monkeypatch.setenv("GMAIL_APP_PASSWORD", "mock-smtp-password")
-    for name in ("BREVO_API_KEY", "MAIL_FROM", "MAIL_FROM_NAME"):
+    for name in ("BREVO_API_KEY", "MAIL_FROM", "MAIL_FROM_NAME", "MAIL_RELAY_URL", "MAIL_RELAY_SECRET"):
         monkeypatch.delenv(name, raising=False)  # 기본은 SMTP 경로를 검사한다.
     monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com")
     monkeypatch.setattr("auth.auth_email._verifications", {})

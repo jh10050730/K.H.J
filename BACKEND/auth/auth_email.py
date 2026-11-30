@@ -14,7 +14,7 @@ from time import monotonic
 
 from fastapi import HTTPException
 
-# Render 무료 플랜처럼 SMTP 포트(25·465·587)가 막힌 곳에서는 HTTPS(443)로 보내는 Brevo API를 쓴다.
+# Render 무료 플랜처럼 SMTP 포트(25·465·587)가 막힌 곳에서는 HTTPS(443)로 보낸다(Brevo API 또는 Gmail 중계).
 BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 _MAIL_SUBJECT = "J.H.Y-이메일 인증번호"
 
@@ -48,12 +48,20 @@ def code_digest(email: str, purpose: str, code: str) -> str:
 
 
 def _mail_transport() -> tuple[str, str, str]:
-    """(방식, 보내는 주소, 비밀값). BREVO_API_KEY가 있으면 Brevo API, 없으면 Gmail SMTP."""
+    """(방식, 보내는 주소 또는 중계 URL, 비밀값).
+
+    우선순위: BREVO_API_KEY → MAIL_RELAY_URL(Google Apps Script 중계, docs/gmail-relay.gs) → Gmail SMTP.
+    """
     api_key = os.getenv("BREVO_API_KEY")
+    relay_url = os.getenv("MAIL_RELAY_URL")
     sender = os.getenv("MAIL_FROM") or os.getenv("GMAIL_ADDRESS")
     if api_key:
         if sender:
             return "brevo", sender, api_key
+    elif relay_url:
+        relay_secret = os.getenv("MAIL_RELAY_SECRET")
+        if relay_url.startswith("https://") and relay_secret:
+            return "relay", relay_url, relay_secret
     else:
         password = os.getenv("GMAIL_APP_PASSWORD")
         if sender and password:
@@ -61,8 +69,32 @@ def _mail_transport() -> tuple[str, str, str]:
     raise HTTPException(503, "메일 발송 설정이 필요합니다.")
 
 
-def _send_mail(transport: tuple[str, str, str], to: str, body: str) -> None:
+def _send_via_relay(url: str, secret: str, to: str, code: str) -> None:
+    """Apps Script 중계는 인증번호만 받아 본문을 직접 만든다(비밀값이 새도 임의 메일은 못 보냄).
+
+    Apps Script 웹 앱은 POST에 302로 응답하고 결과는 리디렉션된 주소에서 GET으로 받는다.
+    urllib은 POST의 302를 본문 없는 GET으로 따라가므로 그대로 동작한다. 결과는 항상 200이라
+    응답 JSON의 ok 값으로 성공 여부를 판단한다.
+    """
+    payload = json.dumps({"secret": secret, "to": to, "code": code}).encode()
+    request = urllib.request.Request(url, data=payload, method="POST",
+                                     headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=15) as response:
+        raw = response.read(4096)
+    try:
+        result = json.loads(raw)
+    except ValueError:
+        raise OSError("mail relay returned a non-JSON response") from None
+    if not isinstance(result, dict) or result.get("ok") is not True:
+        raise OSError("mail relay refused the request")
+
+
+def _send_mail(transport: tuple[str, str, str], to: str, code: str) -> None:
     kind, sender, secret = transport
+    if kind == "relay":
+        _send_via_relay(sender, secret, to, code)
+        return
+    body = "인증 번호는 " + code + " 입니다."
     if kind == "brevo":
         payload = {
             "sender": {"name": os.getenv("MAIL_FROM_NAME") or "K.H.J", "email": sender},
@@ -105,7 +137,7 @@ def make_and_send_email_number(email: str, purpose: str = "signup"):
         _verifications[key] = record
 
     try:
-        _send_mail(transport, email, "인증 번호는 " + code + " 입니다.")
+        _send_mail(transport, email, code)
     except BaseException as error:
         with _lock:
             if _verifications.get(key) is record:
