@@ -107,6 +107,20 @@ def test_device_list_filters_and_distinguishes_sensor_error_from_offline(client,
     assert status["state"] == "not_used" and status["sensor_error"] is None
 
 
+def test_demo_devices_never_show_communication_error(client, device, db, monkeypatch):
+    db.add(Devices(device_id="demo-01", device_name="데모 건조기"))
+    db.add(State(device_id="demo-01", state="used", updated_at=utcnow(),
+                 last_seen_at=utcnow() - timedelta(days=30)))
+    db.commit()
+    monkeypatch.setenv("DEMO_DEVICE_IDS", " demo-01 , ")
+    items = {item["device_id"]: item for item in client.get("/api/v1/devices").json()}
+    assert items["demo-01"]["online"] is True and items["demo-01"]["communication_error"] is False
+    assert items["demo-01"]["state"] == "used"
+    assert items["dryer-01"]["communication_error"] is True  # 실제 장치는 그대로 검사한다.
+    monkeypatch.delenv("DEMO_DEVICE_IDS")
+    assert client.get("/api/v1/devices/demo-01").json()["communication_error"] is True
+
+
 def test_availability_override_survives_sensor_updates(client, device, users):
     login(client, "admin@example.com")
     url = "/api/v1/admin/devices/dryer-01/availability"

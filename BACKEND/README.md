@@ -29,6 +29,7 @@ $env:JHY_ENV_FILE = (Resolve-Path .env.local).Path
 - 관리자 이메일은 기존 등록 계정의 이메일을 `ADMIN_EMAILS`에 쉼표로 구분해 설정한 후 서버를 재시작합니다. 공개 가입 요청에는 관리자 권한을 지정하는 필드가 없습니다.
 - 장치 등록 명령은 `python scripts/manage.py add-device <device_id> "<device_name>"`입니다. 등록할 때 장치 인증키가 한 번 출력됩니다. 키를 잃어버리면 `python scripts/manage.py rotate-key <device_id>` 또는 관리자 API `POST /api/v1/admin/devices/{device_id}/key`로 새로 발급합니다.
 - ESP32는 `PATCH /api/v1/state/{device_id}`에 `X-Device-Key: <장치 인증키>` 헤더를 붙여 상태를 보냅니다. 키가 없거나 틀리면 `401`입니다. 로컬 실행은 루프백 주소에 바인딩합니다.
+- 장치가 `DEVICE_STALE_SECONDS`(기본 120초) 동안 보고하지 않으면 `communication_error`로 표시합니다. 시연용 장치는 `DEMO_DEVICE_IDS`(쉼표 구분)에 넣으면 이 검사에서 빠집니다. 실제 장치 ID는 넣지 않습니다.
 - 인증 메일은 세 가지 방식 중 하나로 보냅니다(위에서부터 우선). 모두 `EMAIL_CODE_SECRET`가 필요합니다. Render 무료 플랜처럼 SMTP 포트(25·465·587)가 막힌 서버에서는 앞의 두 방식(HTTPS)을 씁니다.
   - **Brevo API:** `BREVO_API_KEY`와 보내는 주소 `MAIL_FROM`(Brevo에서 인증한 주소, 없으면 `GMAIL_ADDRESS`). 보내는 사람 이름은 `MAIL_FROM_NAME`(기본 `K.H.J`).
   - **Gmail 중계(Google Apps Script):** [docs/gmail-relay.gs](docs/gmail-relay.gs)를 웹 앱으로 배포하고 `MAIL_RELAY_URL`(https 웹 앱 URL)과 `MAIL_RELAY_SECRET`(스크립트 속성 `RELAY_SECRET`과 같은 값)을 설정합니다. 배포한 Gmail 계정으로 보내며 무료 Gmail은 하루 100통까지입니다. 중계는 6자리 인증번호만 받아 본문을 직접 만듭니다.

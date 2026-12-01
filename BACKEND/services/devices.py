@@ -23,6 +23,11 @@ def run_complete_minutes() -> int:
     return int(os.getenv("RUN_COMPLETE_MINUTES", "40"))
 
 
+def demo_device_ids() -> set[str]:
+    """시연용 장치(DEMO_DEVICE_IDS, 쉼표 구분)는 보고가 끊겨도 통신 오류로 표시하지 않는다."""
+    return {value.strip() for value in os.getenv("DEMO_DEVICE_IDS", "").split(",") if value.strip()}
+
+
 def run_started_at(db: Session, device_id: str):
     """이번 가동이 시작된 시각: 장치가 마지막으로 멈춰 있던 기록 이후 첫 'used' 기록.
     관리자 점검 기록(unavailable)은 가동 구간을 나누지 않는다."""
@@ -104,7 +109,8 @@ def device_view(db: Session, device: Devices) -> dict:
     sensor_error = row.sensor_error if row else None
     last_seen_at = row.last_seen_at if row else None
     stale_seconds = int(os.getenv("DEVICE_STALE_SECONDS", "120"))
-    online = last_seen_at is not None and (utcnow() - last_seen_at).total_seconds() <= stale_seconds
+    online = device.device_id in demo_device_ids() or (
+        last_seen_at is not None and (utcnow() - last_seen_at).total_seconds() <= stale_seconds)
     display_state = "unavailable" if unavailable else ("error" if sensor_error else status)
     return {
         "device_id": device.device_id,
