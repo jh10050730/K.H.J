@@ -64,8 +64,12 @@ def locked_state(db: Session, device_id: str) -> State | None:
     return db.get(State, device_id, with_for_update=True, populate_existing=True)
 
 
-def apply_device_state(db: Session, device_id: str, data: Device_State) -> str:
-    """센서 상태를 저장하고, 서버가 판정해 저장한 최종 상태를 돌려준다."""
+def apply_device_state(db: Session, device_id: str, data: Device_State,
+                       released: list[bytes] | None = None) -> str:
+    """센서 상태를 저장하고, 서버가 판정해 저장한 최종 상태를 돌려준다.
+
+    released를 넘기면 가동 종료로 선택(구독)이 풀린 사용자 ID를 담는다(푸시 알림 대상).
+    """
     if data.device_id and data.device_id != device_id:
         raise HTTPException(422, "경로와 본문의 장치 ID가 일치하지 않습니다.")
     received_at = utcnow()
@@ -93,6 +97,8 @@ def apply_device_state(db: Session, device_id: str, data: Device_State) -> str:
                 db.add(Subscribe_log(user_id=subscription.user_id, device_id=device_id,
                                      state="not_subscribed", created_at=measured_at))
                 db.delete(subscription)
+                if released is not None:
+                    released.append(subscription.user_id)
 
     state.state = new_state
     state.updated_at = measured_at

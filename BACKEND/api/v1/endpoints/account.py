@@ -8,6 +8,7 @@ from auth.auth_email import clear_email_verifications
 from auth.auth_session import get_current_user
 from database.connection import Create_db
 from models.favorite import Favorite
+from models.push_token import PushToken
 from models.inquiry import Inquiry
 from models.notice import Notice
 from models.session_model import Session_Model
@@ -61,7 +62,7 @@ def delete_account(data: password_schema, response: Response, db: Session = Depe
     if not password_hashing.verify(data.password, user.password_hash):
         raise HTTPException(403, "비밀번호가 일치하지 않습니다.")
     user_id, email = user.user_id, user.email
-    for model in (Inquiry, Subscribe_log, Subscribe, Favorite, Session_Model):
+    for model in (Inquiry, Subscribe_log, Subscribe, Favorite, PushToken, Session_Model):
         db.execute(delete(model).where(model.user_id == user_id))
     db.execute(update(Notice).where(Notice.author_id == user_id).values(author_id=None))
     db.delete(user)

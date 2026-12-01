@@ -57,6 +57,17 @@ CREATE TABLE notice (
 	FOREIGN KEY(author_id) REFERENCES users (user_id) ON DELETE SET NULL
 );
 
+CREATE TABLE push_token (
+	token VARCHAR(512) NOT NULL,
+	user_id BINARY(16) NOT NULL,
+	platform VARCHAR(10),
+	updated_at DATETIME(6) NOT NULL,
+	PRIMARY KEY (token),
+	FOREIGN KEY(user_id) REFERENCES users (user_id)
+);
+
+CREATE INDEX ix_push_token_user ON push_token (user_id);
+
 CREATE TABLE session (
 	session_id VARCHAR(255) NOT NULL,
 	user_id BINARY(16) NOT NULL,

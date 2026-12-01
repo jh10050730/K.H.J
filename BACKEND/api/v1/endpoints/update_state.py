@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, Security
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Security
 from sqlalchemy.orm import Session
 
 from database.connection import Create_db
 from models.devices import Devices
 from Schemas.senser_schema import Device_State
 from services.device_keys import device_key_header, require_device_key
-from services.devices import apply_device_state
+from services.devices import FINISHED_STATES, apply_device_state
+from services.push import notify_run_end
 
 router_dev = APIRouter()
 
@@ -18,11 +19,15 @@ def state_response(device_id, data, state):
 
 
 @router_dev.patch("/api/v1/state/{device_id}", summary="장치 상태 업데이트 (X-Device-Key 필요)")
-def update_state(device_id: str, state_data: Device_State, db: Session = Depends(Create_db),
-                 device_key: str | None = Security(device_key_header)):
+def update_state(device_id: str, state_data: Device_State, background: BackgroundTasks,
+                 db: Session = Depends(Create_db), device_key: str | None = Security(device_key_header)):
     device = db.get(Devices, device_id)
     if device is None:
         raise HTTPException(404, "장치가 존재하지 않습니다.")
     require_device_key(device, device_key)
-    state = apply_device_state(db, device_id, state_data)
+    released: list[bytes] = []
+    state = apply_device_state(db, device_id, state_data, released)
+    if state in FINISHED_STATES and released:
+        # 응답을 보낸 뒤 FCM으로 알린다(장치 보고가 알림 때문에 늦어지지 않게).
+        background.add_task(notify_run_end, device_id, device.device_name, state, released)
     return state_response(device_id, state_data, state)

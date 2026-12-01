@@ -34,6 +34,7 @@ $env:JHY_ENV_FILE = (Resolve-Path .env.local).Path
   - **Brevo API:** `BREVO_API_KEY`와 보내는 주소 `MAIL_FROM`(Brevo에서 인증한 주소, 없으면 `GMAIL_ADDRESS`). 보내는 사람 이름은 `MAIL_FROM_NAME`(기본 `K.H.J`).
   - **Gmail 중계(Google Apps Script):** [docs/gmail-relay.gs](docs/gmail-relay.gs)를 웹 앱으로 배포하고 `MAIL_RELAY_URL`(https 웹 앱 URL)과 `MAIL_RELAY_SECRET`(스크립트 속성 `RELAY_SECRET`과 같은 값)을 설정합니다. 배포한 Gmail 계정으로 보내며 무료 Gmail은 하루 100통까지입니다. 중계는 6자리 인증번호만 받아 본문을 직접 만듭니다.
   - **Gmail SMTP:** 위 설정이 없으면 `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD`로 `smtp.gmail.com:465`에 보냅니다.
+- 푸시 알림(FCM)은 Firebase 콘솔 → 프로젝트 설정 → 서비스 계정에서 받은 키 JSON 전체를 `FCM_SERVICE_ACCOUNT_JSON`에 넣으면 켜집니다. 없으면 알림만 보내지 않습니다. 앱 연동 방법은 [푸시 알림 안내](docs/push-notifications.md)에 있습니다.
 - 인증 상태는 프로세스 메모리에 저장되므로 단일 워커를 사용합니다. 프로세스가 재시작되면 인증번호를 다시 요청해야 합니다.
 
 ## 스키마와 검증

@@ -17,6 +17,7 @@ from api.v1.endpoints.notices import router_notices
 from api.v1.endpoints.inquiries import router_inquiries
 from api.v1.endpoints.info import router_info
 from api.v1.endpoints.favorites import router_favorites
+from api.v1.endpoints.push_tokens import router_push_tokens
 from api.docs import DESCRIPTION, OPENAPI_TAGS, group_routes
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,7 @@ app = FastAPI(title="K.H.J 건조기 API", description=DESCRIPTION, openapi_tags
 #기능 api 호출 (/docs 그룹은 붙이기 전에 정한다)
 for router in (router_dev, router_login, router_signup, router_load_state, router_logout, router_email,
                router_password, router_subscribe, router_account, router_devices, router_notices,
-               router_inquiries, router_info, router_favorites):
+               router_inquiries, router_info, router_favorites, router_push_tokens):
     group_routes(router)
     app.include_router(router)
 

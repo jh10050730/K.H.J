@@ -120,7 +120,7 @@ def test_removed_features_have_no_routes_or_tables(client, db):
     inspector = inspect(db.connection())
     assert set(inspector.get_table_names()) == {
         "users", "session", "devices", "state", "state_log", "subscribe", "subscribe_log", "notice", "inquiry",
-        "favorite",
+        "favorite", "push_token",
     }
     assert {column["name"] for column in inspector.get_columns("state")} == {
         "device_id", "state", "updated_at", "unavailable", "unavailable_reason", "last_seen_at", "sensor_error",
