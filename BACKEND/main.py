@@ -17,28 +17,20 @@ from api.v1.endpoints.notices import router_notices
 from api.v1.endpoints.inquiries import router_inquiries
 from api.v1.endpoints.info import router_info
 from api.v1.endpoints.favorites import router_favorites
+from api.docs import DESCRIPTION, OPENAPI_TAGS, group_routes
 
 logger = logging.getLogger(__name__)
 #--------------------------------
 #API 호출
-app = FastAPI()
+app = FastAPI(title="K.H.J 건조기 API", description=DESCRIPTION, openapi_tags=OPENAPI_TAGS)
 
 
-#기능 api 호출
-app.include_router(router_dev)
-app.include_router(router_login)
-app.include_router(router_signup)
-app.include_router(router_load_state)
-app.include_router(router_logout)
-app.include_router(router_email)
-app.include_router(router_password)
-app.include_router(router_subscribe)
-app.include_router(router_account)
-app.include_router(router_devices)
-app.include_router(router_notices)
-app.include_router(router_inquiries)
-app.include_router(router_info)
-app.include_router(router_favorites)
+#기능 api 호출 (/docs 그룹은 붙이기 전에 정한다)
+for router in (router_dev, router_login, router_signup, router_load_state, router_logout, router_email,
+               router_password, router_subscribe, router_account, router_devices, router_notices,
+               router_inquiries, router_info, router_favorites):
+    group_routes(router)
+    app.include_router(router)
 
 
 @app.exception_handler(SQLAlchemyError)
@@ -61,3 +53,6 @@ def main_page():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+group_routes(app)  # 앱 자체 라우트(/, /health)
