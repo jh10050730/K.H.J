@@ -40,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _room = 0;
   final List<bool> _secondFloors = [false, false, false];
   int? _selectedMachine;
+  bool _togglingAvailability = false;
   late final PageController _roomController = PageController();
 
   static const _rooms = ['남자 세탁실 1', '남자 세탁실 2', '여자 세탁실'];
@@ -394,24 +395,38 @@ class _HomeScreenState extends State<HomeScreen> {
         status: adminStatus,
         view: machineState,
         unavailable: unavailable,
+        busy: _togglingAvailability,
         onClose: () => setState(() => _selectedMachine = null),
         onToggleAvailability: () async {
+          if (_togglingAvailability) return;
           if (deviceId == null) {
             _toast('아직 서버에 연결되지 않은 건조기예요.');
             return;
           }
+          if (adminStatus == null) {
+            _toast('건조기 상태를 확인하는 중이에요. 잠시 후 다시 눌러 주세요.');
+            return;
+          }
           final admin = AppScope.of(context).admin;
+          setState(() => _togglingAvailability = true);
           try {
             await admin.setAvailability(deviceId, unavailable: !unavailable);
-            await state?.refresh();
             _toast(
               unavailable
                   ? 'M - $machine 건조기를 재사용 가능 상태로 변경했어요.'
                   : 'M - $machine 건조기를 이용 불가 상태로 변경했어요.',
             );
           } on ApiException catch (error) {
-            _toast(error.message);
+            // 409: 다른 관리자가 먼저 바꿨거나 화면 상태가 늦었다.
+            _toast(
+              error.status == 409
+                  ? '이미 그 상태예요. 최신 상태로 다시 불러올게요.'
+                  : error.message,
+            );
+          } finally {
+            if (mounted) setState(() => _togglingAvailability = false);
           }
+          await state?.refresh(force: true);
         },
         onOpenLog: () {
           if (widget.onOpenLog == null) return;
@@ -1026,9 +1041,9 @@ class _MachineDetail extends StatelessWidget {
           child: Stack(
             children: [
               Positioned(
-                left: 24,
-                top: 25,
-                height: 36,
+                left: 20,
+                top: 20,
+                height: 44,
                 child: PressableScale(
                   enabled: onReport != null && !reported && !isUnavailable,
                   child: OutlinedButton.icon(
@@ -1040,14 +1055,14 @@ class _MachineDetail extends StatelessWidget {
                       foregroundColor: context.jhy.errorSoft,
                       backgroundColor: const Color(0x26FF3B30),
                       side: BorderSide.none,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       shape: const StadiumBorder(),
                       textStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    icon: const Icon(Icons.flag_outlined, size: 16),
+                    icon: const Icon(Icons.flag_outlined, size: 19),
                     label: JhyValueTransition(
                       scale: false,
                       child: Text(reported ? '신고 완료' : '신고하기'),
@@ -1057,10 +1072,10 @@ class _MachineDetail extends StatelessWidget {
               ),
               if (state != _MachineState.unlinked)
                 Positioned(
-                  right: 61,
-                  top: 19,
-                  width: 48,
-                  height: 48,
+                  right: 70,
+                  top: 18,
+                  width: 52,
+                  height: 52,
                   child: Semantics(
                     button: true,
                     label: favorite ? '즐겨찾기 해제' : '즐겨찾기 추가',
@@ -1070,37 +1085,38 @@ class _MachineDetail extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       onPressed: onFavorite,
                       icon: JhyValueTransition(
-                        child: Icon(
-                          favorite
-                              ? Icons.star_rounded
-                              : Icons.star_outline_rounded,
+                        child: _FavoriteStar(
                           key: ValueKey(favorite),
-                          size: 29,
-                          color: favorite
-                              ? context.jhy.favorite
-                              : context.jhy.secondaryText,
+                          filled: favorite,
                         ),
                       ),
                     ),
                   ),
                 ),
+              // 닫기는 별과 떨어뜨리고, 누르는 영역을 52로 넓힌다(아이콘은 28).
               Positioned(
-                right: 24,
-                top: 28,
-                width: 29,
-                height: 29,
+                right: 14,
+                top: 18,
+                width: 52,
+                height: 52,
                 child: Semantics(
                   button: true,
                   label: '상세 닫기',
                   child: Tooltip(
                     message: '상세 닫기',
                     child: InkWell(
+                      key: const Key('machineCloseButton'),
+                      customBorder: const CircleBorder(),
                       onTap: onClose,
-                      child: SvgPicture.asset(
-                        'assets/figma/detail_close.svg',
-                        colorFilter: ColorFilter.mode(
-                          context.jhy.secondaryText,
-                          BlendMode.srcIn,
+                      child: Center(
+                        child: SvgPicture.asset(
+                          'assets/figma/detail_close.svg',
+                          width: 28,
+                          height: 28,
+                          colorFilter: ColorFilter.mode(
+                            context.jhy.secondaryText,
+                            BlendMode.srcIn,
+                          ),
                         ),
                       ),
                     ),
@@ -1299,6 +1315,36 @@ class _MachineDetail extends StatelessWidget {
   }
 }
 
+/// 즐겨찾기 별. 켜지면 노란 별에 진한 테두리를 덧그려 밝은 배경에서도 보이게 한다.
+class _FavoriteStar extends StatelessWidget {
+  const _FavoriteStar({required this.filled, super.key});
+
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    const size = 32.0;
+    if (!filled) {
+      return Icon(
+        Icons.star_outline_rounded,
+        size: size,
+        color: context.jhy.secondaryText,
+      );
+    }
+    final fill = context.jhy.favorite;
+    final edge = Theme.of(context).brightness == Brightness.dark
+        ? Color.lerp(fill, Colors.white, .35)!
+        : Color.lerp(fill, Colors.black, .3)!;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Icon(Icons.star_rounded, size: size, color: fill),
+        Icon(Icons.star_outline_rounded, size: size, color: edge),
+      ],
+    );
+  }
+}
+
 class _MachineReportDialog extends StatefulWidget {
   const _MachineReportDialog({required this.dryer, required this.onSubmit});
 
@@ -1467,6 +1513,7 @@ class _MachineReportDialogState extends State<_MachineReportDialog> {
 
 class _AdminMachineDetail extends StatelessWidget {
   const _AdminMachineDetail({
+    required this.busy,
     required this.machine,
     required this.deviceId,
     required this.status,
@@ -1478,6 +1525,8 @@ class _AdminMachineDetail extends StatelessWidget {
     required this.onOpenLog,
   });
 
+  /// 이용 가능/불가 변경 요청을 보내는 중(버튼을 막고 진행 표시).
+  final bool busy;
   final int machine;
   final String? deviceId;
   final DeviceStatus? status;
@@ -1611,11 +1660,12 @@ class _AdminMachineDetail extends StatelessWidget {
                 children: [
                   Expanded(
                     child: SizedBox(
-                      height: 38,
+                      height: 48,
                       child: PressableScale(
+                        enabled: !busy,
                         child: OutlinedButton(
                           key: const Key('adminAvailabilityButton'),
-                          onPressed: onToggleAvailability,
+                          onPressed: busy ? null : onToggleAvailability,
                           style: OutlinedButton.styleFrom(
                             foregroundColor: context.jhy.emphasis,
                             backgroundColor: actionColor.withValues(alpha: .14),
@@ -1624,16 +1674,23 @@ class _AdminMachineDetail extends StatelessWidget {
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          child: JhyValueTransition(
-                            child: Text(
-                              unavailable ? '재 사용 가능 설정' : '이용 불가 설정',
-                              key: ValueKey(unavailable),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
+                          child: busy
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : JhyValueTransition(
+                                  child: Text(
+                                    unavailable ? '재사용 가능 설정' : '이용 불가 설정',
+                                    key: ValueKey(unavailable),
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
                         ),
                       ),
                     ),
@@ -1641,7 +1698,7 @@ class _AdminMachineDetail extends StatelessWidget {
                   const SizedBox(width: 16),
                   Expanded(
                     child: SizedBox(
-                      height: 38,
+                      height: 48,
                       child: PressableScale(
                         child: OutlinedButton(
                           key: const Key('adminMachineLogButton'),
@@ -1653,11 +1710,14 @@ class _AdminMachineDetail extends StatelessWidget {
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          child: const Text(
-                            '건조기 사용 로그 보기 →',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '사용 로그 보기 →',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),

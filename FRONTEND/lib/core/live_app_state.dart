@@ -205,7 +205,14 @@ class LiveAppState extends ChangeNotifier {
 
   // ───────── 조회 ─────────
 
-  Future<void> refresh() async {
+  /// [force]면 진행 중인 조회가 끝나길 기다렸다가 한 번 더 조회한다
+  /// (방금 바꾼 상태가 늦게 도착한 이전 응답에 덮이지 않게).
+  Future<void> refresh({bool force = false}) async {
+    if (force) {
+      while (_refreshing && !_disposed) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
     if (_refreshing || _disposed) return;
     final generation = _userGeneration;
     _refreshing = true;

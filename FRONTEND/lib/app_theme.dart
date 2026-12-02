@@ -190,11 +190,12 @@ class JhyPalette extends ThemeExtension<JhyPalette> {
     sheetGradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
+      // Figma 상세 시트(회색 유리)에 맞춰 검정 대신 밝은 회색 톤으로 둔다.
       colors: [
-        Color(0x40222222),
-        Color(0x66111111),
-        Color(0xF2050505),
-        Color(0xFF000000),
+        Color(0x993A3A42),
+        Color(0xCC2E2E35),
+        Color(0xF2242429),
+        Color(0xFF202024),
       ],
       stops: [0, .45, .68, 1],
     ),
@@ -262,7 +263,8 @@ class JhyPalette extends ThemeExtension<JhyPalette> {
     alertEnabledBorder: Color(0xFFD2B9F5),
     switchOn: Color(0xFF9443F9),
     switchOff: Color(0xFF6E6E73),
-    favorite: Color(0xFF8C6500),
+    // 흰 배경에서도 노랗게 보이는 별색(테두리는 화면에서 진하게 덧그린다).
+    favorite: Color(0xFFFFB800),
     sheetGradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,

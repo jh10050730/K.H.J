@@ -84,12 +84,29 @@ void main() {
     expect(auth.calls, ['me']);
   });
 
-  test('restore 중 네트워크 오류면 로그인 화면으로 보낸다(앱이 멈추지 않는다)', () async {
+  test('restore 중 네트워크 오류면 멈추지 않고 다시 시도할 수 있게 한다', () async {
     final (session, auth, _, _) = await _make();
     auth.meError = const ApiException('통신 실패', network: true);
     await session.restore();
     expect(session.user, isNull);
     expect(session.restoring, false);
+    // 쿠키는 유효할 수 있으니 로그인 화면 대신 로딩 화면에서 다시 시도한다.
+    expect(session.restoreError, '통신 실패');
+
+    auth.meError = null;
+    await session.retryRestore();
+    expect(session.restoreError, isNull);
+    expect(session.user, isNotNull);
+  });
+
+  test('restore 실패 후 로그인 화면으로 넘어갈 수 있다', () async {
+    final (session, auth, _, _) = await _make();
+    auth.meError = const ApiException('서버 오류', status: 502);
+    await session.restore();
+    expect(session.restoreError, isNotNull);
+    session.skipRestore();
+    expect(session.restoreError, isNull);
+    expect(session.user, isNull);
   });
 
   test('복원 중 401을 받으면 기기에 남은 이전 계정 구독을 지운다', () async {

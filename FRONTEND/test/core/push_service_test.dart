@@ -325,7 +325,7 @@ class _RecordingState extends LiveAppState {
   int notificationLoads = 0;
 
   @override
-  Future<void> refresh() async => refreshCount++;
+  Future<void> refresh({bool force = false}) async => refreshCount++;
 
   @override
   Future<void> loadNotifications() async => notificationLoads++;

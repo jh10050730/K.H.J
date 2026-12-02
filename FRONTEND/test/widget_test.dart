@@ -922,7 +922,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('deleteNoticen9')));
       await tester.pumpAndSettle();
+      // 되돌릴 수 없으므로 먼저 확인한다.
+      expect(find.text('공지를 삭제할까요?'), findsOneWidget);
+      expect(admin.calls, isEmpty);
+      await tester.tap(find.byKey(const Key('adminConfirmDelete')));
+      await tester.pumpAndSettle();
       expect(admin.calls, ['deleteNotice:n9']);
+      expect(find.text('공지를 삭제했어요.'), findsOneWidget);
       expect(find.text('지울 공지'), findsNothing);
       await closeApp(tester, app);
     });
@@ -942,6 +948,14 @@ void main() {
       await tester.tap(find.byKey(const Key('inquiryStatus_resolved')));
       await tester.pumpAndSettle();
       expect(admin.calls, ['inquiryStatus:i1:resolved']);
+      // 서버 응답을 기다리지 않고 칩이 바로 바뀌고, 결과를 알려 준다.
+      expect(
+        tester
+            .widget<ChoiceChip>(find.byKey(const Key('inquiryStatus_resolved')))
+            .selected,
+        isTrue,
+      );
+      expect(find.text("상태를 '해결됨'으로 바꿨어요."), findsOneWidget);
       await closeApp(tester, app);
     });
 
@@ -970,7 +984,7 @@ void main() {
       await closeApp(tester, app);
     });
 
-    testWidgets('오류 안내는 Figma 문구로 뜨고 버튼으로 닫힌다', (tester) async {
+    testWidgets('오류 안내 창이 뜨고 버튼으로 닫힌다', (tester) async {
       final app = await makeApp();
       Widget shell(Key key, {bool lookup = false, bool server = false}) =>
           AppScope(
@@ -986,17 +1000,18 @@ void main() {
           );
       await tester.pumpWidget(shell(const ValueKey('a'), lookup: true));
       await tester.pumpAndSettle();
-      expect(find.text('건조기 조회에 실패 하였습니다 (404! error)'), findsOneWidget);
-      await tester.tap(find.text('조회 하기'));
+      expect(find.text('건조기를 찾지 못했어요 (404)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('adminLookupRetryButton')));
       await tester.pumpAndSettle();
-      expect(find.text('조회 하기'), findsNothing);
+      expect(find.byKey(const Key('adminLookupRetryButton')), findsNothing);
 
       await tester.pumpWidget(shell(const ValueKey('b'), server: true));
       await tester.pumpAndSettle();
-      expect(find.text('서버와 통신에 실패하였습니다 (201! error)'), findsOneWidget);
-      await tester.tap(find.text('다시 하기'));
+      // 201은 성공 코드라 오해를 부르므로 문구에서 뺐다.
+      expect(find.text('서버와 통신하지 못했어요'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('adminRetryButton')));
       await tester.pumpAndSettle();
-      expect(find.text('다시 하기'), findsNothing);
+      expect(find.byKey(const Key('adminRetryButton')), findsNothing);
       await closeApp(tester, app);
     });
   });

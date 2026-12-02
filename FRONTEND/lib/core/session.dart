@@ -18,6 +18,10 @@ class Session extends ChangeNotifier {
 
   /// 앱을 켠 직후 저장된 쿠키로 로그인 상태를 확인하는 중.
   bool restoring = true;
+
+  /// 복원 중 서버에 닿지 못했을 때의 안내 문구. 쿠키가 유효할 수 있으므로
+  /// 로그인 화면 대신 로딩 화면에서 '다시 시도'를 보여 준다.
+  String? restoreError;
   bool _loggingOut = false;
 
   /// 로그인 직후(푸시 토큰 등록 등)와 로그아웃 직전(푸시 토큰 해제)에 부르는 훅.
@@ -29,6 +33,7 @@ class Session extends ChangeNotifier {
   bool get loggingOut => _loggingOut;
 
   Future<void> restore() async {
+    restoreError = null;
     try {
       await _loadProfile(restored: true);
     } on ApiException catch (error) {
@@ -36,6 +41,9 @@ class Session extends ChangeNotifier {
         expire();
       } else {
         user = null;
+        if (error.network || (error.status ?? 0) >= 500) {
+          restoreError = error.message;
+        }
       }
     } finally {
       restoring = false;
@@ -57,11 +65,34 @@ class Session extends ChangeNotifier {
     return null;
   }
 
+  /// 복원에 실패한 뒤 로딩 화면의 '다시 시도'.
+  Future<void> retryRestore() async {
+    restoring = true;
+    restoreError = null;
+    notifyListeners();
+    await restore();
+  }
+
+  /// 로딩 화면 대신 로그인 화면으로 간다(복원 실패 후 사용자가 고를 때).
+  void skipRestore() {
+    restoreError = null;
+    notifyListeners();
+  }
+
   Future<void> _loadProfile({bool restored = false}) async {
     final profile = await auth.me();
     user = profile;
     state.bindUser(profile, restored: restored);
-    if (!profile.isAdmin) await state.loadAccount();
+    if (!profile.isAdmin) {
+      // 앱을 다시 켤 때는 계정 확인만 끝나면 바로 화면을 연다. 즐겨찾기·구독·
+      // 알림 이력은 화면이 뜬 뒤 채운다(잠든 서버에서 시작 대기를 줄인다).
+      final account = state.loadAccount();
+      if (restored) {
+        unawaited(account);
+      } else {
+        await account;
+      }
+    }
     if (!identical(user, profile)) return;
     final hook = afterLogin;
     if (hook != null) {

@@ -8,6 +8,7 @@ import 'core/app_services.dart';
 import 'screens/admin_screens.dart';
 import 'screens/auth_screens.dart';
 import 'screens/main_shell.dart';
+import 'screens/splash_screen.dart';
 import 'widgets.dart';
 
 Future<void> main() async {
@@ -67,7 +68,14 @@ class _Root extends StatelessWidget {
       builder: (context, _) {
         final Widget page;
         if (session.restoring) {
-          page = const _Splash();
+          page = const LoadingSplash(key: ValueKey('splash'));
+        } else if (session.restoreError != null) {
+          page = LoadingSplash(
+            key: const ValueKey('splash'),
+            error: session.restoreError,
+            onRetry: session.retryRestore,
+            onSkip: session.skipRestore,
+          );
         } else if (session.user == null) {
           page = const LoginScreen();
         } else {
@@ -99,12 +107,4 @@ class _Root extends StatelessWidget {
       },
     );
   }
-}
-
-class _Splash extends StatelessWidget {
-  const _Splash();
-
-  @override
-  Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: JhyWordmark(fontSize: 44)));
 }

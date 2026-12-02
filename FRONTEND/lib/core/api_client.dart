@@ -4,7 +4,12 @@ import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 
-const kBaseUrl = 'https://khj-backend.onrender.com';
+/// 서버 주소. 로컬 백엔드로 시험할 때는
+/// `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000`(에뮬레이터 → PC)처럼 바꾼다.
+const kBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'https://khj-backend.onrender.com',
+);
 
 /// 무료 서버는 잠들어 있다가 첫 요청에 20초~1분이 걸린다.
 const kRequestTimeout = Duration(seconds: 70);
@@ -106,6 +111,10 @@ class ApiClient {
       );
     }
     final status = response.statusCode;
+    // Render가 서버를 깨우거나 배포하는 중이면 502/503 HTML이 온다.
+    if (status != null && status >= 500 && _detail(response.data) == null) {
+      return ApiException('서버가 잠시 응답하지 못했어요. 잠시 후 다시 시도해 주세요.', status: status);
+    }
     final fallback = '요청을 처리하지 못했어요. ($status)';
     final message = _detail(response.data);
     return ApiException(

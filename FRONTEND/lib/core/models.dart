@@ -156,6 +156,19 @@ class Inquiry {
   final DateTime createdAt;
   final DateTime updatedAt;
   final Reporter? reporter;
+
+  /// 상태만 바꾼 사본(관리자가 상태를 바꾼 직후 화면에 바로 반영할 때 쓴다).
+  Inquiry withStatus(String value) => Inquiry(
+    id: id,
+    deviceId: deviceId,
+    errorType: errorType,
+    title: title,
+    content: content,
+    status: value,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    reporter: reporter,
+  );
 }
 
 class StateChange {

@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app_theme.dart';
 import '../core/api_client.dart';
@@ -24,7 +26,7 @@ class AdminShell extends StatefulWidget {
 
   final int initialIndex;
 
-  /// 미리보기용: 시작하자마자 서버 통신 실패(201) 안내를 띄운다.
+  /// 미리보기용: 시작하자마자 서버 통신 실패 안내를 띄운다.
   final bool showErrorOnStart;
 
   /// 미리보기용: 시작하자마자 건조기 조회 실패(404) 안내를 띄운다.
@@ -39,12 +41,13 @@ enum _AdminOverlay { write, inquiryDetail, machineLog }
 class _AdminShellState extends State<AdminShell> {
   late int _index = widget.initialIndex;
   int _noticeTab = 0;
-  bool _drawerOpen = false;
+  bool _settingsOpen = false;
   bool _deleteMode = false;
   bool _errorShown = false;
   _AdminOverlay? _overlay;
   Inquiry? _activeInquiry;
   DryerRef? _activeMachine;
+  final _writeKey = GlobalKey<_AdminWriteScreenState>();
 
   List<Notice> _notices = const [];
   List<Inquiry> _inquiries = const [];
@@ -53,25 +56,46 @@ class _AdminShellState extends State<AdminShell> {
   String? _loadError;
   AppServices? _services;
 
+  /// 늦게 끝난 이전 조회가 최신 결과를 덮지 않도록 조회마다 올린다.
+  int _reloadSeq = 0;
+  final Set<String> _deletingNotices = {};
+  String? _statusBusyId;
+
   Future<void> _reload() async {
     final admin = _services!.admin;
+    final seq = ++_reloadSeq;
     setState(() {
       _loading = true;
       _loadError = null;
     });
     try {
-      final notices = await admin.notices();
-      final inquiries = await admin.inquiries();
-      if (!mounted) return;
+      // 공지와 문의를 동시에 받는다(잠든 서버에서 순서대로 받으면 두 배 걸린다).
+      final results = await Future.wait<Object>([
+        admin.notices(),
+        admin.inquiries(),
+      ]);
+      if (!mounted || seq != _reloadSeq) return;
       setState(() {
-        _notices = notices;
-        _inquiries = inquiries;
+        _notices = results[0] as List<Notice>;
+        _inquiries = results[1] as List<Inquiry>;
         _loaded = true;
+        final active = _activeInquiry;
+        if (active != null) {
+          for (final item in _inquiries) {
+            if (item.id == active.id) _activeInquiry = item;
+          }
+        }
       });
     } on ApiException catch (error) {
-      if (mounted) setState(() => _loadError = error.message);
+      if (!mounted || seq != _reloadSeq) return;
+      if (_loaded) {
+        // 이미 보여 준 목록은 두고, 새로 못 불러온 것만 알린다.
+        _toast('목록을 새로 불러오지 못했어요. ${error.message}');
+      } else {
+        setState(() => _loadError = error.message);
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && seq == _reloadSeq) setState(() => _loading = false);
     }
   }
 
@@ -85,42 +109,81 @@ class _AdminShellState extends State<AdminShell> {
     try {
       await _services!.admin.createNotice(title: title, content: body);
     } on ApiException catch (error) {
+      if (error.network) {
+        // 응답만 늦었을 수 있다. 목록을 다시 받아 중복 게시를 막도록 안내한다.
+        unawaited(_reload());
+        return '${error.message} 이미 게시됐을 수 있으니 목록을 확인해 주세요.';
+      }
       return error.message;
     }
-    await _reload();
     if (!mounted) return null;
     setState(() {
       _index = 0;
       _noticeTab = 0;
       _overlay = null;
     });
+    _toast('공지를 게시했어요.');
+    unawaited(_reload());
     return null;
   }
 
   Future<void> _deleteNotice(Notice notice) async {
+    if (_deletingNotices.contains(notice.id)) return;
+    final confirmed = await showJhyDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.jhy.surface,
+        title: const Text('공지를 삭제할까요?'),
+        content: Text('“${notice.title}”\n삭제하면 되돌릴 수 없어요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            key: const Key('adminConfirmDelete'),
+            style: TextButton.styleFrom(
+              foregroundColor: dialogContext.jhy.redText,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _deletingNotices.add(notice.id));
     try {
       await _services!.admin.deleteNotice(notice.id);
+      _toast('공지를 삭제했어요.');
     } on ApiException catch (error) {
-      _toast(error.message);
-      return;
+      _toast(error.status == 404 ? '이미 삭제된 공지예요.' : error.message);
+    } finally {
+      if (mounted) setState(() => _deletingNotices.remove(notice.id));
     }
-    await _reload();
+    if (mounted) await _reload();
   }
 
   Future<void> _setInquiryStatus(Inquiry inquiry, String status) async {
+    if (inquiry.status == status || _statusBusyId != null) return;
+    setState(() => _statusBusyId = inquiry.id);
     try {
       await _services!.admin.setInquiryStatus(inquiry.id, status);
+      if (!mounted) return;
+      final updated = inquiry.withStatus(status);
+      setState(() {
+        _inquiries = [
+          for (final item in _inquiries) item.id == inquiry.id ? updated : item,
+        ];
+        // 기다리는 동안 다른 문의를 열었으면 그 화면은 건드리지 않는다.
+        if (_activeInquiry?.id == inquiry.id) _activeInquiry = updated;
+      });
+      _toast("상태를 '${_statusLabel(status)}'으로 바꿨어요.");
     } on ApiException catch (error) {
       _toast(error.message);
-      return;
+    } finally {
+      if (mounted) setState(() => _statusBusyId = null);
     }
-    await _reload();
-    if (!mounted) return;
-    setState(() {
-      for (final item in _inquiries) {
-        if (item.id == inquiry.id) _activeInquiry = item;
-      }
-    });
   }
 
   @override
@@ -151,14 +214,36 @@ class _AdminShellState extends State<AdminShell> {
     super.dispose();
   }
 
-  void _select(int index) => setState(() {
+  /// 글쓰기 화면을 떠날 때 작성 중인 내용이 있으면 먼저 묻는다.
+  Future<void> _leaveWrite(VoidCallback then, {String? question}) async {
+    final writer = _writeKey.currentState;
+    final ok = writer == null || await writer.confirmLeave(question: question);
+    if (ok && mounted) then();
+  }
+
+  void _applySelect(int index) => setState(() {
     _index = index;
     _overlay = null;
-    _drawerOpen = false;
+    _settingsOpen = false;
     if (index != 0) _deleteMode = false;
   });
 
-  void _showWrite() => setState(() => _overlay = _AdminOverlay.write);
+  void _select(int index) {
+    if (_overlay == _AdminOverlay.write) {
+      _leaveWrite(() => _applySelect(index));
+    } else {
+      _applySelect(index);
+    }
+  }
+
+  void _openSettings() => setState(() => _settingsOpen = true);
+
+  void _closeSettings() => setState(() => _settingsOpen = false);
+
+  void _showWrite() => setState(() {
+    _settingsOpen = false;
+    _overlay = _AdminOverlay.write;
+  });
 
   void _showInquiry(Inquiry inquiry) => setState(() {
     _activeInquiry = inquiry;
@@ -172,10 +257,37 @@ class _AdminShellState extends State<AdminShell> {
 
   void _closeOverlay() => setState(() => _overlay = null);
 
+  /// 첫 화면(건조기 현황)에서 아무것도 열려 있지 않을 때만 앱을 닫는다.
+  bool get _canPop =>
+      !_settingsOpen && _overlay == null && !_deleteMode && _index == 1;
+
+  void _handleBack() {
+    if (_settingsOpen) {
+      _closeSettings();
+    } else if (_overlay == _AdminOverlay.write) {
+      _leaveWrite(_closeOverlay);
+    } else if (_overlay != null) {
+      _closeOverlay();
+    } else if (_deleteMode) {
+      setState(() => _deleteMode = false);
+    } else if (_index != 1) {
+      _select(1);
+    }
+  }
+
   Widget? _buildOverlay() {
+    if (_settingsOpen) {
+      return SettingsScreen(
+        openDrawer: _closeSettings,
+        userState: _services!.state,
+        adminMode: true,
+        onSelectTab: _select,
+      );
+    }
     if (_overlay == _AdminOverlay.write) {
       return AdminWriteScreen(
-        onBack: _closeOverlay,
+        key: _writeKey,
+        onBack: () => _leaveWrite(_closeOverlay),
         onOpenInquiries: () => setState(() {
           _index = 0;
           _noticeTab = 1;
@@ -185,10 +297,12 @@ class _AdminShellState extends State<AdminShell> {
       );
     }
     if (_overlay == _AdminOverlay.inquiryDetail && _activeInquiry != null) {
+      final inquiry = _activeInquiry!;
       return AdminInquiryDetailScreen(
-        inquiry: _activeInquiry!,
+        inquiry: inquiry,
+        busy: _statusBusyId == inquiry.id,
         onBack: _closeOverlay,
-        onStatus: (status) => _setInquiryStatus(_activeInquiry!, status),
+        onStatus: (status) => _setInquiryStatus(inquiry, status),
       );
     }
     if (_overlay == _AdminOverlay.machineLog) {
@@ -213,6 +327,7 @@ class _AdminShellState extends State<AdminShell> {
         onRetry: _reload,
         tab: _noticeTab,
         deleteMode: _deleteMode,
+        deleting: _deletingNotices,
         onTabChanged: (value) => setState(() {
           _noticeTab = value;
           _deleteMode = false;
@@ -222,13 +337,13 @@ class _AdminShellState extends State<AdminShell> {
         onDelete: _deleteNotice,
       ),
       HomeScreen(
-        openDrawer: () => setState(() => _drawerOpen = true),
+        openDrawer: _openSettings,
         adminMode: true,
         userState: _services?.state,
         onOpenLog: _showLog,
       ),
       AdminMyScreen(
-        openDrawer: () => setState(() => _drawerOpen = true),
+        openDrawer: _openSettings,
         onDeleteNotices: () => setState(() {
           _index = 0;
           _noticeTab = 0;
@@ -245,84 +360,74 @@ class _AdminShellState extends State<AdminShell> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: LayoutBuilder(
-      builder: (context, constraints) {
-        final canvasWidth = constraints.maxWidth.clamp(0.0, 393.0);
-        final overlay = _buildOverlay();
-        return Center(
-          child: SizedBox(
-            width: canvasWidth,
-            height: constraints.maxHeight,
-            child: Stack(
-              children: [
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  height: 44,
-                  child: FigmaStatusBar(),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 44,
-                  bottom: 0,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Offstage(offstage: overlay != null, child: _buildTabs()),
-                      ?overlay,
-                    ],
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: JhyFloatingNav(
-                    bottom: jhyNavBottom(context),
-                    child: JhyBottomNav(index: _index, onSelect: _select),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: jhyFooterHeight(context),
-                  child: const FigmaHomeIndicator(),
-                ),
-                if (_drawerOpen) ...[
-                  Positioned.fill(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _drawerOpen = false),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                        child: ColoredBox(
-                          color: Colors.black.withValues(alpha: .52),
-                        ),
+  Widget build(BuildContext context) {
+    final overlay = _buildOverlay();
+    // 글쓰기·설정 화면에서는 하단 메뉴를 숨긴다(키보드 위로 떠올라 입력칸을 가리지 않게).
+    final showNav = !_settingsOpen && _overlay != _AdminOverlay.write;
+    return PopScope(
+      canPop: _canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack();
+      },
+      child: Scaffold(
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final canvasWidth = constraints.maxWidth.clamp(0.0, 393.0);
+            return Center(
+              child: SizedBox(
+                width: canvasWidth,
+                height: constraints.maxHeight,
+                child: Stack(
+                  children: [
+                    const Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: 44,
+                      child: FigmaStatusBar(),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 44,
+                      bottom: 0,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Offstage(
+                            offstage: overlay != null,
+                            child: _buildTabs(),
+                          ),
+                          ?overlay,
+                        ],
                       ),
                     ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: 205,
-                    child: _AdminDrawer(
-                      selected: _index,
-                      onClose: () => setState(() => _drawerOpen = false),
-                      onSelect: _select,
+                    if (showNav)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: JhyFloatingNav(
+                          bottom: jhyNavBottom(context),
+                          child: JhyBottomNav(index: _index, onSelect: _select),
+                        ),
+                      ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: jhyFooterHeight(context),
+                      child: const FigmaHomeIndicator(),
                     ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    ),
-  );
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
 
 class AdminNoticeScreen extends StatelessWidget {
@@ -338,6 +443,7 @@ class AdminNoticeScreen extends StatelessWidget {
     required this.onWrite,
     required this.onInquiry,
     required this.onDelete,
+    this.deleting = const {},
     super.key,
   });
 
@@ -353,51 +459,50 @@ class AdminNoticeScreen extends StatelessWidget {
   final ValueChanged<Inquiry> onInquiry;
   final ValueChanged<Notice> onDelete;
 
+  /// 삭제 요청 중인 공지 id(휴지통 대신 진행 표시).
+  final Set<String> deleting;
+
   @override
   Widget build(BuildContext context) => SizedBox.expand(
     child: Stack(
       children: [
         const Positioned(right: 22, top: 8, child: JhyWordmark()),
+        // 탭과 '글 작성'을 한 줄에 두어 좁은 화면에서도 겹치지 않게 한다.
         Positioned(
           left: 20,
-          top: 67,
+          right: 20,
+          top: 62,
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _AdminTab(
-                label: '공지사항',
-                selected: tab == 0,
-                onTap: () => onTabChanged(0),
-              ),
-              const SizedBox(width: 17),
-              _AdminTab(
-                label: '문의 사항',
-                selected: tab == 1,
-                onTap: () => onTabChanged(1),
-              ),
-            ],
-          ),
-        ),
-        Positioned(
-          right: 22,
-          top: 68,
-          width: 78,
-          height: 29,
-          child: PressableScale(
-            child: FilledButton(
-              key: const Key('adminWriteButton'),
-              onPressed: onWrite,
-              style: FilledButton.styleFrom(
-                padding: EdgeInsets.only(bottom: jhyNavClearance(context)),
-                backgroundColor: JhyColors.purple,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: _AdminTab(
+                        label: '공지사항',
+                        selected: tab == 0,
+                        onTap: () => onTabChanged(0),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: _AdminTab(
+                        label: '문의 사항',
+                        selected: tab == 1,
+                        onTap: () => onTabChanged(1),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: const Text(
-                '글 작성',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              const SizedBox(width: 10),
+              _AdminPillButton(
+                key: const Key('adminWriteButton'),
+                label: '글 작성',
+                onPressed: onWrite,
               ),
-            ),
+            ],
           ),
         ),
         Positioned(
@@ -455,6 +560,7 @@ class AdminNoticeScreen extends StatelessWidget {
                                   child: _AdminNoticeRow(
                                     notice: notice,
                                     deleteMode: deleteMode,
+                                    deleting: deleting.contains(notice.id),
                                     onDelete: () => onDelete(notice),
                                   ),
                                 );
@@ -491,7 +597,7 @@ class AdminNoticeScreen extends StatelessWidget {
         if (deleteMode)
           Positioned(
             left: 20,
-            top: 112,
+            top: 113,
             child: Text(
               '삭제할 공지의 휴지통 버튼을 눌러주세요.',
               style: TextStyle(color: context.jhy.redText, fontSize: 11),
@@ -516,28 +622,7 @@ class _AdminTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
-    child: Container(
-      width: 120,
-      height: 46,
-      alignment: Alignment.topCenter,
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: selected ? context.jhy.emphasis : Colors.transparent,
-            width: 2,
-          ),
-        ),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: selected ? context.jhy.emphasis : context.jhy.adminTabMuted,
-          fontSize: 24,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          letterSpacing: -.8,
-        ),
-      ),
-    ),
+    child: _AdminTabStatic(label: label, selected: selected),
   );
 }
 
@@ -546,10 +631,12 @@ class _AdminNoticeRow extends StatelessWidget {
     required this.notice,
     required this.deleteMode,
     required this.onDelete,
+    this.deleting = false,
   });
 
   final Notice notice;
   final bool deleteMode;
+  final bool deleting;
   final VoidCallback onDelete;
 
   @override
@@ -571,8 +658,8 @@ class _AdminNoticeRow extends StatelessWidget {
                 ],
               ),
             ),
-      child: SizedBox(
-        height: 56,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
         child: Row(
           children: [
             Expanded(
@@ -582,6 +669,8 @@ class _AdminNoticeRow extends StatelessWidget {
                 children: [
                   Text(
                     notice.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -596,22 +685,25 @@ class _AdminNoticeRow extends StatelessWidget {
               ),
             ),
             if (deleteMode)
-              IconButton(
-                key: Key('deleteNotice${notice.id}'),
-                tooltip: '공지 삭제',
-                onPressed: onDelete,
-                icon: Icon(Icons.delete_outline, color: context.jhy.redText),
-              )
+              deleting
+                  ? const SizedBox.square(
+                      dimension: 48,
+                      child: Padding(
+                        padding: EdgeInsets.all(14),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : IconButton(
+                      key: Key('deleteNotice${notice.id}'),
+                      tooltip: '공지 삭제',
+                      onPressed: onDelete,
+                      icon: Icon(
+                        Icons.delete_outline,
+                        color: context.jhy.redText,
+                      ),
+                    )
             else
-              ClipRRect(
-                borderRadius: BorderRadius.circular(2),
-                child: Image.asset(
-                  'assets/figma/notice_thumb.png',
-                  width: 46,
-                  height: 47,
-                  fit: BoxFit.cover,
-                ),
-              ),
+              Icon(Icons.chevron_right, color: context.jhy.subtle),
           ],
         ),
       ),
@@ -629,8 +721,8 @@ class _AdminInquiryRow extends StatelessWidget {
   Widget build(BuildContext context) => PressableScale(
     child: InkWell(
       onTap: onTap,
-      child: SizedBox(
-        height: 56,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
         child: Row(
           children: [
             Expanded(
@@ -649,7 +741,7 @@ class _AdminInquiryRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 7),
                   Text(
-                    '${inquiry.reporter?.name ?? '알 수 없음'}님 ${kstLabel(inquiry.createdAt)}  ${_statusLabel(inquiry.status)}',
+                    '${inquiry.reporter?.name ?? '알 수 없음'}님 · ${kstLabel(inquiry.createdAt)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: context.jhy.subtle, fontSize: 12),
@@ -657,14 +749,8 @@ class _AdminInquiryRow extends StatelessWidget {
                 ],
               ),
             ),
-            ClipOval(
-              child: Image.asset(
-                'assets/figma/notice_thumb.png',
-                width: 46,
-                height: 46,
-                fit: BoxFit.cover,
-              ),
-            ),
+            const SizedBox(width: 10),
+            _InquiryStatusPill(status: inquiry.status),
           ],
         ),
       ),
@@ -689,9 +775,13 @@ class AdminWriteScreen extends StatefulWidget {
 }
 
 class _AdminWriteScreenState extends State<AdminWriteScreen> {
+  // 서버 검증(Schemas/application.py)과 같은 길이 제한.
+  static const _titleMax = 200;
+  static const _bodyMax = 10000;
+
   final _title = TextEditingController();
   final _body = TextEditingController();
-  bool _attached = false;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -715,41 +805,42 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
       _title.text.trim().isNotEmpty && _body.text.trim().isNotEmpty;
 
   bool get _hasDraft =>
-      _title.text.trim().isNotEmpty ||
-      _body.text.trim().isNotEmpty ||
-      _attached;
+      _title.text.trim().isNotEmpty || _body.text.trim().isNotEmpty;
 
-  Future<void> _openInquiries() async {
-    if (_hasDraft) {
-      final leave = await showJhyDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          backgroundColor: context.jhy.surface,
-          title: const Text('작성 중인 글이 사라져요'),
-          content: const Text('문의 사항으로 이동할까요?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('계속 작성'),
-            ),
-            TextButton(
-              key: const Key('adminLeaveWrite'),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('이동'),
-            ),
-          ],
-        ),
-      );
-      if (leave != true || !mounted) return;
-    }
-    widget.onOpenInquiries();
+  /// 작성 중인 글이 있으면 떠나도 되는지 묻는다. 떠나도 되면 true.
+  Future<bool> confirmLeave({String? question}) async {
+    if (!_hasDraft) return true;
+    final leave = await showJhyDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.jhy.surface,
+        title: const Text('작성 중인 글이 사라져요'),
+        content: Text(question ?? '작성을 그만둘까요?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('계속 작성'),
+          ),
+          TextButton(
+            key: const Key('adminLeaveWrite'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('나가기'),
+          ),
+        ],
+      ),
+    );
+    return leave == true && mounted;
   }
 
-  bool _busy = false;
+  Future<void> _openInquiries() async {
+    if (await confirmLeave(question: '문의 사항으로 이동할까요?')) {
+      widget.onOpenInquiries();
+    }
+  }
 
   Future<void> _submit() async {
     if (_busy) return;
-    if (_title.text.trim().isEmpty || _body.text.trim().isEmpty) {
+    if (!_canSubmit) {
       showJhySnackBar(
         context,
         const SnackBar(content: Text('제목과 본문을 모두 입력해 주세요.')),
@@ -757,133 +848,161 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
       return;
     }
     setState(() => _busy = true);
-    final error = await widget.onSubmit(_title.text.trim(), _body.text.trim());
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (error != null) {
+    String? error;
+    try {
+      error = await widget.onSubmit(_title.text.trim(), _body.text.trim());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (error != null && mounted) {
       showJhySnackBar(context, SnackBar(content: Text(error)));
     }
   }
 
+  // 고정 캔버스(_AdminCanvas)를 쓰지 않는다. 키보드가 올라오면 화면 전체가
+  // 작게 줄어들던 문제를 피하고, 본문 칸만 남은 높이에 맞춰 줄어들게 한다.
   @override
-  Widget build(BuildContext context) => _AdminCanvas(
-    child: Stack(
-      children: [
-        Positioned(
-          left: 18,
-          top: 7,
-          child: TextButton.icon(
-            key: const Key('adminWriteBack'),
-            onPressed: widget.onBack,
-            style: TextButton.styleFrom(
-              foregroundColor: context.jhy.emphasis,
-              padding: EdgeInsets.zero,
-            ),
-            icon: const Icon(Icons.chevron_left, size: 31),
-            label: const Text(
-              '글쓰기',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Material(
+      type: MaterialType.transparency,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          keyboardOpen ? 12 : jhyFooterHeight(context) + 16,
         ),
-        const Positioned(right: 22, top: 8, child: JhyWordmark()),
-        Positioned(
-          left: 31,
-          top: 67,
-          child: Row(
-            children: [
-              const _AdminTabStatic(label: '공지 사항', selected: true),
-              const SizedBox(width: 17),
-              _AdminTab(label: '문의 사항', selected: false, onTap: _openInquiries),
-            ],
-          ),
-        ),
-        // 목록 화면의 '글 작성'(쓰기 화면 열기)과 헷갈리지 않게 '게시하기'로 쓰고,
-        // 제목과 본문이 다 차기 전에는 흐리게 둔다.
-        Positioned(
-          right: 22,
-          top: 68,
-          width: 78,
-          height: 29,
-          child: PressableScale(
-            enabled: _canSubmit,
-            child: FilledButton(
-              key: const Key('adminSubmitNotice'),
-              onPressed: _canSubmit ? _submit : null,
-              style: FilledButton.styleFrom(
-                padding: EdgeInsets.zero,
-                backgroundColor: JhyColors.purple,
-                disabledBackgroundColor: JhyColors.purple.withValues(
-                  alpha: .35,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 56,
+              child: Row(
+                children: [
+                  TextButton.icon(
+                    key: const Key('adminWriteBack'),
+                    onPressed: widget.onBack,
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.jhy.emphasis,
+                      padding: const EdgeInsets.only(right: 12),
+                      minimumSize: const Size(48, 48),
+                    ),
+                    icon: const Icon(Icons.chevron_left, size: 31),
+                    label: const Text(
+                      '글쓰기',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  const JhyWordmark(),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Flexible(
+                        child: _AdminTabStatic(label: '공지사항', selected: true),
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: _AdminTab(
+                          label: '문의 사항',
+                          selected: false,
+                          onTap: _openInquiries,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                disabledForegroundColor: Colors.white.withValues(alpha: .6),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+                const SizedBox(width: 10),
+                // 목록 화면의 '글 작성'(쓰기 화면 열기)과 헷갈리지 않게 '게시하기'로 쓰고,
+                // 제목과 본문이 다 차기 전에는 흐리게 둔다.
+                _AdminPillButton(
+                  key: const Key('adminSubmitNotice'),
+                  label: '게시하기',
+                  busy: _busy,
+                  onPressed: _canSubmit && !_busy ? _submit : null,
                 ),
-              ),
-              child: const Text(
-                '게시하기',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
+              ],
             ),
-          ),
-        ),
-        Positioned(
-          left: 32,
-          right: 32,
-          top: 137,
-          height: 50,
-          child: TextField(
-            key: const Key('adminNoticeTitle'),
-            controller: _title,
-            style: const TextStyle(fontSize: 16),
-            decoration: _adminInputDecoration(context, '제목'),
-          ),
-        ),
-        Positioned(
-          left: 32,
-          right: 32,
-          top: 204,
-          height: 400,
-          child: TextField(
-            key: const Key('adminNoticeBody'),
-            controller: _body,
-            maxLines: null,
-            expands: true,
-            textAlignVertical: TextAlignVertical.top,
-            style: const TextStyle(fontSize: 16, height: 1.45),
-            decoration: _adminInputDecoration(context, '본문'),
-          ),
-        ),
-        Positioned(
-          left: 32,
-          top: 608,
-          child: IconButton(
-            key: const Key('adminAttachImage'),
-            tooltip: '이미지 첨부',
-            onPressed: () => setState(() => _attached = !_attached),
-            icon: Icon(
-              _attached ? Icons.image : Icons.image_outlined,
-              color: _attached ? context.jhy.brandText : context.jhy.emphasis,
-              size: 26,
+            const SizedBox(height: 22),
+            TextField(
+              key: const Key('adminNoticeTitle'),
+              controller: _title,
+              textInputAction: TextInputAction.next,
+              inputFormatters: [LengthLimitingTextInputFormatter(_titleMax)],
+              style: const TextStyle(fontSize: 16),
+              decoration: _adminInputDecoration(context, '제목'),
             ),
-          ),
-        ),
-        if (_attached)
-          Positioned(
-            left: 76,
-            top: 613,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: Image.asset(
-                'assets/figma/notice_thumb.png',
-                width: 34,
-                height: 34,
-                fit: BoxFit.cover,
+            const SizedBox(height: 14),
+            Expanded(
+              child: TextField(
+                key: const Key('adminNoticeBody'),
+                controller: _body,
+                maxLines: null,
+                expands: true,
+                textAlignVertical: TextAlignVertical.top,
+                inputFormatters: [LengthLimitingTextInputFormatter(_bodyMax)],
+                style: const TextStyle(fontSize: 16, height: 1.45),
+                decoration: _adminInputDecoration(context, '본문'),
               ),
             ),
-          ),
-      ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 관리자 화면 오른쪽 위의 보라색 알약 버튼('글 작성', '게시하기').
+/// 디자인(78×29)보다 키워 손가락으로 누르기 쉽게 했다.
+class _AdminPillButton extends StatelessWidget {
+  const _AdminPillButton({
+    required this.label,
+    required this.onPressed,
+    this.busy = false,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => PressableScale(
+    enabled: onPressed != null,
+    child: FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(92, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        backgroundColor: JhyColors.purple,
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: JhyColors.purple.withValues(alpha: .35),
+        disabledForegroundColor: Colors.white.withValues(alpha: .7),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      child: busy
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Text(
+              label,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
     ),
   );
 }
@@ -913,9 +1032,9 @@ class _AdminTabStatic extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 120,
-    height: 46,
+    constraints: const BoxConstraints(maxWidth: 120, minHeight: 46),
     alignment: Alignment.topCenter,
+    padding: const EdgeInsets.symmetric(horizontal: 4),
     decoration: BoxDecoration(
       border: Border(
         bottom: BorderSide(
@@ -924,15 +1043,53 @@ class _AdminTabStatic extends StatelessWidget {
         ),
       ),
     ),
-    child: Text(
-      label,
-      style: TextStyle(
-        color: selected ? context.jhy.emphasis : context.jhy.adminTabMuted,
-        fontSize: 24,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    // 큰 글자 설정에서도 줄바꿈 없이 칸 안에 들어가게 줄인다.
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        label,
+        maxLines: 1,
+        style: TextStyle(
+          color: selected ? context.jhy.emphasis : context.jhy.adminTabMuted,
+          fontSize: 24,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          letterSpacing: -.8,
+        ),
       ),
     ),
   );
+}
+
+/// 문의 처리 상태 표시(목록 오른쪽).
+class _InquiryStatusPill extends StatelessWidget {
+  const _InquiryStatusPill({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (status) {
+      'resolved' => context.jhy.greenText,
+      'reviewing' => context.jhy.cyanText,
+      _ => context.jhy.redText,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .12),
+        border: Border.all(color: color.withValues(alpha: .7)),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        _statusLabel(status),
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
 }
 
 String _statusLabel(String status) => switch (status) {
@@ -946,10 +1103,14 @@ class AdminInquiryDetailScreen extends StatelessWidget {
     required this.inquiry,
     required this.onBack,
     required this.onStatus,
+    this.busy = false,
     super.key,
   });
 
   final Inquiry inquiry;
+
+  /// 상태 변경 요청 중(칩을 잠근다).
+  final bool busy;
   final VoidCallback onBack;
   final ValueChanged<String> onStatus;
 
@@ -1032,17 +1193,25 @@ class AdminInquiryDetailScreen extends StatelessWidget {
           left: 24,
           right: 14,
           top: 520,
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               for (final status in const ['unread', 'reviewing', 'resolved'])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    key: Key('inquiryStatus_$status'),
-                    label: Text(_statusLabel(status)),
-                    selected: inquiry.status == status,
-                    onSelected: (_) => onStatus(status),
-                  ),
+                ChoiceChip(
+                  key: Key('inquiryStatus_$status'),
+                  label: Text(_statusLabel(status)),
+                  selected: inquiry.status == status,
+                  // 이미 고른 칩을 다시 누르거나 요청 중이면 아무것도 하지 않는다.
+                  onSelected: busy || inquiry.status == status
+                      ? null
+                      : (_) => onStatus(status),
+                ),
+              if (busy)
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
             ],
           ),
@@ -1125,13 +1294,19 @@ class _AdminMachineLogScreenState extends State<AdminMachineLogScreen> {
           const Positioned(right: 22, top: 8, child: JhyWordmark()),
           Positioned(
             left: 24,
+            right: 24,
             top: 78,
-            child: Text(
-              'M - ${widget.machine}의 건조 로그',
-              style: const TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -1.2,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'M - ${widget.machine}의 건조 로그',
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -1.2,
+                ),
               ),
             ),
           ),
@@ -1368,8 +1543,8 @@ class _AdminProfileCard extends StatelessWidget {
           ),
         ),
         SizedBox(
-          width: 65,
-          height: 24,
+          width: 84,
+          height: 34,
           child: FilledButton(
             onPressed: onProfile,
             style: FilledButton.styleFrom(
@@ -1382,7 +1557,7 @@ class _AdminProfileCard extends StatelessWidget {
             ),
             child: const Text(
               '프로필 설정',
-              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ),
         ),
@@ -1419,94 +1594,6 @@ class _AdminMenuRow extends StatelessWidget {
   );
 }
 
-class _AdminDrawer extends StatelessWidget {
-  const _AdminDrawer({
-    required this.selected,
-    required this.onClose,
-    required this.onSelect,
-  });
-
-  final int selected;
-  final VoidCallback onClose;
-  final ValueChanged<int> onSelect;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: context.jhy.background,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 46, 18, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: IconButton(
-              tooltip: '메뉴 닫기',
-              onPressed: onClose,
-              icon: const Icon(Icons.close),
-            ),
-          ),
-          const Text('안녕하세요', style: TextStyle(fontSize: 16)),
-          const SizedBox(height: 4),
-          const Text(
-            '관리자님',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 22),
-          Divider(color: context.jhy.authBorder),
-          const SizedBox(height: 14),
-          _AdminDrawerLink(
-            label: '건조기 현황',
-            selected: selected == 1,
-            onTap: () => onSelect(1),
-          ),
-          _AdminDrawerLink(
-            label: '공지 · 문의 관리',
-            selected: selected == 0,
-            onTap: () => onSelect(0),
-          ),
-          _AdminDrawerLink(
-            label: '마이페이지',
-            selected: selected == 2,
-            onTap: () => onSelect(2),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _AdminDrawerLink extends StatelessWidget {
-  const _AdminDrawerLink({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => PressableScale(
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            decoration: selected ? TextDecoration.underline : null,
-            decorationThickness: 2,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 class _AdminCanvas extends StatelessWidget {
   const _AdminCanvas({required this.child});
 
@@ -1528,23 +1615,25 @@ class _AdminCanvas extends StatelessWidget {
   );
 }
 
-// TODO: 서버 연동 시 통신 실패 응답에서 호출한다.
+// 지금은 미리보기 플래그(showErrorOnStart)에서만 띄운다. 실제 통신 실패는
+// 목록 화면의 오류 문구와 '다시 불러오기'로 보여 준다. 버튼은 창을 닫기만 한다.
 Future<void> showAdminServerErrorDialog(BuildContext context) =>
     _showAdminErrorDialog(
       context,
-      title: '서버와 통신에 실패하였습니다 (201! error)',
-      body: '서버와 통신이 불안정 합니다.\n인터넷 통신이 연결됐는 지 확인해 주십시오.',
-      buttonLabel: '다시 하기',
+      title: '서버와 통신하지 못했어요',
+      body: '서버 연결이 불안정해요.\n인터넷 연결을 확인해 주세요.',
+      buttonLabel: '확인',
       buttonKey: const Key('adminRetryButton'),
     );
 
-// TODO: 서버 연동 시 건조기 조회 404 응답에서 호출하고, 버튼에서 다시 조회한다.
+// 지금은 미리보기 플래그(showLookupErrorOnStart)에서만 띄운다. 실제 건조 로그
+// 404는 로그 화면의 오류 문구와 '다시 불러오기'로 보여 준다.
 Future<void> showAdminLookupErrorDialog(BuildContext context) =>
     _showAdminErrorDialog(
       context,
-      title: '건조기 조회에 실패 하였습니다 (404! error)',
-      body: '건조기 조회에 실패 하였습니다.\n다시 한 번 조회해 주십시오.',
-      buttonLabel: '조회 하기',
+      title: '건조기를 찾지 못했어요 (404)',
+      body: '건조기 조회에 실패했어요.\n잠시 후 다시 조회해 주세요.',
+      buttonLabel: '확인',
       buttonKey: const Key('adminLookupRetryButton'),
     );
 
@@ -1563,7 +1652,7 @@ Future<void> _showAdminErrorDialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 36),
       child: Container(
-        height: 250,
+        constraints: const BoxConstraints(minHeight: 250),
         padding: const EdgeInsets.fromLTRB(18, 28, 18, 20),
         decoration: BoxDecoration(
           color: dialogContext.jhy.surface,
@@ -1571,6 +1660,7 @@ Future<void> _showAdminErrorDialog(
           border: Border.all(color: dialogContext.jhy.overlayBorder, width: .7),
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               Icons.warning_amber_rounded,
@@ -1597,7 +1687,7 @@ Future<void> _showAdminErrorDialog(
                 height: 1.7,
               ),
             ),
-            const Spacer(),
+            const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
               height: 46,

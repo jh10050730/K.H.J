@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 디버그 빌드에서만 로컬 백엔드(http://10.0.2.2:8000)에 붙을 수 있게 한다.
+         릴리스 빌드는 HTTPS(Render)만 쓴다. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

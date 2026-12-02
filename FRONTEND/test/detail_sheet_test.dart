@@ -86,7 +86,7 @@ void main() {
         final star = tester.getCenter(favorite);
         expect(
           tester.getRect(favorite).width,
-          size.width < 393 ? lessThan(48) : 48,
+          size.width < 393 ? lessThan(52) : 52,
         );
         expect(tester.getRect(activeFloor).contains(star), isFalse);
         expect(rearRect.contains(star), isTrue);
@@ -205,7 +205,7 @@ void main() {
   testWidgets('별은 서버 응답 전에 채워지고 연타해도 한 번만 저장한다', (tester) async {
     final repo = _DelayedRepository();
     final app = await openDetail(tester, repo: repo);
-    expect(tester.getSize(favorite), const Size(48, 48));
+    expect(tester.getSize(favorite), const Size(52, 52));
     await tester.tap(favorite);
     await tester.pump();
     expect(find.byIcon(Icons.star_rounded), findsOneWidget);

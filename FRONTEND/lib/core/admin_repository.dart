@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
+
 import 'api_client.dart';
 import 'models.dart';
 
-/// 관리자 화면이 쓰는 서버 기능. 일반 사용자 계정으로는 403이 온다.
+/// 관리자 화면이 쓰는 서버 기능. 일반 사용자는 403, 세션이 없거나 만료되면 401.
 abstract class AdminRepository {
   Future<List<Notice>> notices();
   Future<void> createNotice({
@@ -31,14 +33,32 @@ class ApiAdminRepository implements AdminRepository {
 
   static String _id(String value) => Uri.encodeComponent(value);
 
+  /// 응답 모양이 예상과 다르면(TypeError 등) 화면이 처리할 수 있는
+  /// [ApiException]으로 바꾼다. 그대로 두면 목록이 '없음'으로 보이거나
+  /// 로딩이 끝나지 않는다.
+  static T _parse<T>(String what, T Function() parse) {
+    try {
+      return parse();
+    } on Object catch (error, stack) {
+      debugPrint('관리자 $what 응답 해석 실패: $error');
+      debugPrintStack(stackTrace: stack);
+      throw const ApiException('서버 응답을 이해하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    }
+  }
+
   @override
-  Future<List<Notice>> notices() async => [
-    for (final item in await api.get<List<dynamic>>(
+  Future<List<Notice>> notices() async {
+    final list = await api.get<List<dynamic>>(
       '/api/v1/admin/notices',
       query: {'limit': 100},
-    ))
-      Notice.fromJson(item as Map<String, dynamic>),
-  ];
+    );
+    return _parse(
+      '공지 목록',
+      () => [
+        for (final item in list) Notice.fromJson(item as Map<String, dynamic>),
+      ],
+    );
+  }
 
   @override
   Future<void> createNotice({
@@ -58,13 +78,18 @@ class ApiAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<List<Inquiry>> inquiries() async => [
-    for (final item in await api.get<List<dynamic>>(
+  Future<List<Inquiry>> inquiries() async {
+    final list = await api.get<List<dynamic>>(
       '/api/v1/admin/inquiries',
       query: {'limit': 100},
-    ))
-      Inquiry.fromJson(item as Map<String, dynamic>),
-  ];
+    );
+    return _parse(
+      '문의 목록',
+      () => [
+        for (final item in list) Inquiry.fromJson(item as Map<String, dynamic>),
+      ],
+    );
+  }
 
   @override
   Future<void> setInquiryStatus(String id, String status) async {
@@ -80,10 +105,13 @@ class ApiAdminRepository implements AdminRepository {
       '/api/v1/admin/devices/${_id(deviceId)}/history',
       query: {'limit': 100},
     );
-    return [
-      for (final item in json['state_changes'] as List<dynamic>)
-        StateChange.fromJson(item as Map<String, dynamic>),
-    ];
+    return _parse(
+      '건조 로그',
+      () => [
+        for (final item in json['state_changes'] as List<dynamic>)
+          StateChange.fromJson(item as Map<String, dynamic>),
+      ],
+    );
   }
 
   @override
