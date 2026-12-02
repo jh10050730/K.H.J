@@ -1,10 +1,13 @@
 import os
+import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from dotenv import dotenv_values
 from fastapi.testclient import TestClient
+from pydantic import TypeAdapter
 from pwdlib import PasswordHash
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
@@ -18,6 +21,7 @@ import models  # noqa: F401 -- register models or load environment
 from database.base import Base
 from database.connection import Create_db
 from main import app
+from Schemas.responses import RESPONSES
 from models.devices import Devices
 from models.state import State
 from models.users import Users
@@ -95,6 +99,14 @@ def client(db):
         yield db
     app.dependency_overrides[Create_db] = get_db
     with TestClient(app) as client:
+        checked_request = client.request
+
+        def request(method, url, *args, **kwargs):
+            response = checked_request(method, url, *args, **kwargs)
+            check_documented_response(method, str(url), response)
+            return response
+
+        client.request = request
         yield client
     app.dependency_overrides.clear()
 
@@ -120,6 +132,23 @@ def device(db):
     db.add(State(device_id=row.device_id, state="not_used", updated_at=utcnow()))
     db.commit()
     return row
+
+
+_RESPONSE_PATTERNS = sorted(
+    ((method, re.compile("^" + re.sub(r"\{[^/]+\}", "[^/]+", path) + "$"), path.count("{"), TypeAdapter(kind))
+     for (method, path), kind in RESPONSES.items()),
+    key=lambda item: item[2])
+
+
+def check_documented_response(method, url, response):
+    """성공 응답이 /docs의 응답 형식(Schemas/responses.py)과 같은지 검사한다."""
+    if not 200 <= response.status_code < 300:
+        return
+    path = urlsplit(url).path
+    for pattern_method, pattern, _, adapter in _RESPONSE_PATTERNS:
+        if pattern_method == method.upper() and pattern.match(path):
+            adapter.validate_python(response.json())
+            return
 
 
 def login(client, email="user@example.com"):

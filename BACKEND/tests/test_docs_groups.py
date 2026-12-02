@@ -30,3 +30,18 @@ def test_device_admin_and_app_groups():
 def test_device_api_is_still_documented_with_its_key():
     operation = app.openapi()["paths"]["/api/v1/state/{device_id}"]["patch"]
     assert operation["security"] == [{"DeviceKey": []}]
+
+
+def test_every_api_documents_its_success_response():
+    for path, method, operation in operations():
+        content = operation["responses"]["200"].get("content", {}).get("application/json", {})
+        assert content.get("schema"), (method, path)
+
+
+def test_state_timestamps_are_utc_with_z(client, device):
+    from conftest import report, telemetry
+    assert report(client, telemetry("used")).status_code == 200
+    item = client.get("/api/v1/state/all").json()[0]
+    assert item["updated_at"].endswith("Z")
+    assert client.get("/api/v1/state/dryer-01").json()["updated_at"] == item["updated_at"]
+    assert client.get("/api/v1/devices/dryer-01").json()["last_updated_at"] == item["updated_at"]

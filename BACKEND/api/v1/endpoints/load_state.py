@@ -6,12 +6,13 @@ from sqlalchemy.orm import Session
 
 #파일 연결
 from models.state import State
+from services.common import iso
 #----------라우터 연결----------
 router_load_state = APIRouter()
 
 
 def state_view(state: State):
-    return {"device_id": state.device_id, "state": state.state, "updated_at": state.updated_at}
+    return {"device_id": state.device_id, "state": state.state, "updated_at": iso(state.updated_at)}
 
 
 #건조기 테이블 조회

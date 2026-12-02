@@ -64,3 +64,49 @@ def group_routes(router: APIRouter | FastAPI) -> None:
             route.tags = [route_tag(route.path, route.methods)]
     if isinstance(router, FastAPI):
         router.openapi_schema = None
+
+
+def _schema_ref(kind, refs: dict) -> dict:
+    if kind is str:
+        return {"type": "string"}
+    if getattr(kind, "__origin__", None) is list:
+        return {"type": "array", "items": _schema_ref(kind.__args__[0], refs)}
+    return refs[kind]
+
+
+def install_response_docs(app: FastAPI) -> None:
+    """Schemas/responses.py의 응답 형식을 /docs의 200 응답에 넣는다(실제 응답은 바꾸지 않음)."""
+    from pydantic import BaseModel
+    from pydantic.json_schema import models_json_schema
+
+    from Schemas.responses import RESPONSES
+
+    original = app.openapi
+
+    def openapi() -> dict:
+        if app.openapi_schema:
+            return app.openapi_schema
+        schema = original()
+        models, seen = [], set()
+        for kind in RESPONSES.values():
+            inner = kind.__args__[0] if getattr(kind, "__origin__", None) is list else kind
+            if isinstance(inner, type) and issubclass(inner, BaseModel) and inner not in seen:
+                seen.add(inner)
+                models.append(inner)
+        mapping, defs = models_json_schema([(model, "serialization") for model in models],
+                                           ref_template="#/components/schemas/{model}")
+        components = schema.setdefault("components", {}).setdefault("schemas", {})
+        for name, definition in defs.get("$defs", {}).items():
+            if name in components and components[name] != definition:
+                raise RuntimeError(f"응답 스키마 이름이 요청 스키마와 겹칩니다: {name}")
+            components[name] = definition
+        refs = {model: mapping[(model, "serialization")] for model in models}
+        for (method, path), kind in RESPONSES.items():
+            operation = schema["paths"].get(path, {}).get(method.lower())
+            if operation is None:
+                raise RuntimeError(f"문서화할 API가 없습니다: {method} {path}")
+            ok = operation.setdefault("responses", {}).setdefault("200", {"description": "Successful Response"})
+            ok["content"] = {"application/json": {"schema": _schema_ref(kind, refs)}}
+        return schema
+
+    app.openapi = openapi

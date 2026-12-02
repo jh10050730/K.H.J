@@ -18,7 +18,7 @@ from api.v1.endpoints.inquiries import router_inquiries
 from api.v1.endpoints.info import router_info
 from api.v1.endpoints.favorites import router_favorites
 from api.v1.endpoints.push_tokens import router_push_tokens
-from api.docs import DESCRIPTION, OPENAPI_TAGS, group_routes
+from api.docs import DESCRIPTION, OPENAPI_TAGS, group_routes, install_response_docs
 
 logger = logging.getLogger(__name__)
 #--------------------------------
@@ -57,3 +57,4 @@ def health():
 
 
 group_routes(app)  # 앱 자체 라우트(/, /health)
+install_response_docs(app)
