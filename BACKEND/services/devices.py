@@ -1,4 +1,5 @@
 import os
+from uuid import uuid4
 from datetime import timedelta
 
 from fastapi import HTTPException
@@ -67,10 +68,10 @@ def locked_state(db: Session, device_id: str) -> State | None:
 
 
 def apply_device_state(db: Session, device_id: str, data: Device_State,
-                       released: list[bytes] | None = None) -> str:
+                       released: list[tuple[bytes, bytes | None]] | None = None) -> str:
     """센서 상태를 저장하고, 서버가 판정해 저장한 최종 상태를 돌려준다.
 
-    released를 넘기면 가동 종료로 선택(구독)이 풀린 사용자 ID를 담는다(푸시 알림 대상).
+    released를 넘기면 가동 종료로 선택(구독)이 풀린 (사용자 ID, 알림 이력 ID)를 담는다(푸시 알림 대상).
     """
     if data.device_id and data.device_id != device_id:
         raise HTTPException(422, "경로와 본문의 장치 ID가 일치하지 않습니다.")
@@ -97,14 +98,17 @@ def apply_device_state(db: Session, device_id: str, data: Device_State,
                                        .with_for_update()).all()
             message = run_end_message(new_state, device.device_name) if new_state in FINISHED_STATES else None
             for subscription in subscriptions:
+                notification_id = None
                 if message:  # 앱 알림 탭에 남길 이력(푸시는 응답 뒤에 보낸다)
-                    db.add(Notification(user_id=subscription.user_id, device_id=device_id, type="run_end",
-                                        state=new_state, title=message[0], body=message[1], created_at=measured_at))
+                    notification_id = uuid4().bytes
+                    db.add(Notification(id=notification_id, user_id=subscription.user_id, device_id=device_id,
+                                        type="run_end", state=new_state, title=message[0], body=message[1],
+                                        created_at=measured_at))
                 db.add(Subscribe_log(user_id=subscription.user_id, device_id=device_id,
                                      state="not_subscribed", created_at=measured_at))
                 db.delete(subscription)
                 if released is not None:
-                    released.append(subscription.user_id)
+                    released.append((subscription.user_id, notification_id))
 
     state.state = new_state
     state.updated_at = measured_at

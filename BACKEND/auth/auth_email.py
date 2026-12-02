@@ -156,21 +156,26 @@ def make_and_send_email_number(email: str, purpose: str = "signup"):
     return {"success": True, "message": "메일 발송 성공"}
 
 
+def _code_result(success: bool, text: str) -> dict:
+    """Notion 명세의 오타 키(massage)를 유지하면서 다른 API와 같은 message도 함께 준다."""
+    return {"success": success, "message": text, "massage": text}
+
+
 def _check_code(key: tuple[str, str], code: str) -> dict:
     record = _verifications.get(key)
     if record is None or record.pending:
-        return {"success": False, "massage": "이메일이 옳지 않습니다."}
+        return _code_result(False, "이메일이 옳지 않습니다.")
     if record.in_use:
-        return {"success": False, "massage": "인증 실패"}
+        return _code_result(False, "인증 실패")
     if monotonic() >= record.expires_at:
         del _verifications[key]
-        return {"success": False, "massage": "시간 초과"}
+        return _code_result(False, "시간 초과")
     if record.verified or record.attempts >= _MAX_ATTEMPTS:
-        return {"success": False, "massage": "인증 실패"}
+        return _code_result(False, "인증 실패")
     if not hmac.compare_digest(record.code_hash, code_digest(*key, code)):
         record.attempts += 1
-        return {"success": False, "massage": "인증 실패"}
-    return {"success": True, "massage": "인증 성공"}
+        return _code_result(False, "인증 실패")
+    return _code_result(True, "인증 성공")
 
 
 def check_email_number(email: str, code: str) -> dict:

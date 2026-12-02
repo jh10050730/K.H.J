@@ -21,9 +21,10 @@ class Result(Strict):
 
 
 class CodeCheckResult(Strict):
-    """기존 Notion 명세 그대로 키 이름이 massage(오타)이다. 앱 호환을 위해 유지한다."""
+    """기존 Notion 명세의 오타 키 massage를 호환용으로 남기고, 같은 내용을 message에도 준다."""
     success: bool
-    massage: str
+    message: str
+    massage: str = Field(description="message와 같은 값(이전 명세 호환용, message를 쓰세요)")
 
 
 class MessageOnly(Strict):
@@ -140,7 +141,13 @@ class NotificationItem(Strict):
     state: DeviceStateName | None = Field(description="run_end면 completed 또는 stopped")
     title: str
     body: str
+    read: bool = Field(description="읽음 여부(POST /api/v1/notifications/read로 표시)")
     created_at: str = Timestamp
+
+
+class ReadResult(Strict):
+    success: bool
+    updated: int = Field(description="새로 읽음 처리된 알림 수")
 
 
 class AppInfo(Strict):
@@ -176,6 +183,7 @@ RESPONSES: dict[tuple[str, str], object] = {
     ("POST", "/api/v1/push-tokens"): Result,
     ("DELETE", "/api/v1/push-tokens"): Result,
     ("GET", "/api/v1/notifications"): list[NotificationItem],
+    ("POST", "/api/v1/notifications/read"): ReadResult,
     # 건조기
     ("GET", "/api/v1/devices"): list[DeviceStatus],
     ("GET", "/api/v1/devices/{device_id}"): DeviceStatus,

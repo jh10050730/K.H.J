@@ -52,7 +52,7 @@ def test_signup_code_is_sent_through_relay(client, relay):
     assert set(body) == {"secret", "to", "code"}  # 본문은 중계가 만든다.
     assert body["secret"] == RELAY_SECRET and body["to"] == "relay-user@example.com"
     check = client.post("/api/v1/check/email_code", json={"email": email, "code": body["code"]})
-    assert check.json() == {"success": True, "massage": "인증 성공"}
+    assert check.json() == {"success": True, "message": "인증 성공", "massage": "인증 성공"}
 
 
 @pytest.mark.parametrize("reply", [b'{"ok":false,"error":"forbidden"}', b"<html>Sign in</html>", b"[]", b""])

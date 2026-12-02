@@ -147,7 +147,9 @@ def test_run_end_notifies_the_subscriber_on_every_device(client, device, users, 
     assert sorted(message["token"] for message in sent) == sorted([TOKEN_A, TOKEN_B])
     message = sent[0]
     assert message["notification"]["title"] == title and "1번 건조기" in message["notification"]["body"]
-    assert message["data"] == {"type": "run_end", "device_id": "dryer-01", "state": end_state}
+    history_id = client.get("/api/v1/notifications").json()[0]["id"]  # finish_run이 users[0]으로 로그인해 둠
+    assert all(item["data"] == {"type": "run_end", "device_id": "dryer-01", "state": end_state,
+                                "notification_id": history_id} for item in sent)
 
     # OAuth JWT는 서비스 계정 키로 서명되고, 액세스 토큰은 재사용한다.
     assert len(oauth) == 1
@@ -230,6 +232,7 @@ def test_run_end_is_kept_in_notification_history_even_without_push(client, devic
     item = history[0]
     assert item["type"] == "run_end" and item["device_id"] == "dryer-01" and item["state"] == end_state
     assert item["title"] == title and "1번 건조기" in item["body"] and item["created_at"].endswith("Z")
+    assert item["read"] is False
     assert client.get("/api/v1/notifications", params={"limit": 0}).status_code == 422
     assert client.get("/api/v1/notifications", params={"limit": 101}).status_code == 422
 
@@ -254,3 +257,29 @@ def test_notification_history_is_newest_first_and_limited(client, device, users)
     states = [item["state"] for item in client.get("/api/v1/notifications").json()]
     assert states == ["stopped", "completed"]
     assert [item["state"] for item in client.get("/api/v1/notifications", params={"limit": 1}).json()] == ["stopped"]
+
+
+def test_mark_notifications_read_by_id_or_all(client, device, users):
+    assert client.post("/api/v1/notifications/read").status_code == 401
+    finish_run(client, users, minutes=50)
+    client.cookies.clear()
+    now = utcnow()
+    assert report(client, telemetry(measured_at=iso(now + timedelta(seconds=1)))).status_code == 200
+    login(client)
+    assert client.post("/api/v1/subscribe/add", json={"device_id": "dryer-01"}).json()["success"] is True
+    assert report(client, telemetry("not_used", measured_at=iso(now + timedelta(seconds=2)))).status_code == 200
+    newest, oldest = client.get("/api/v1/notifications").json()
+
+    assert client.post("/api/v1/notifications/read", json={"ids": ["not-a-uuid"]}).status_code == 422
+    assert client.post("/api/v1/notifications/read", json={"ids": [oldest["id"]]}).json() ==         {"success": True, "updated": 1}
+    assert [item["read"] for item in client.get("/api/v1/notifications").json()] == [False, True]
+
+    client.cookies.clear()
+    login(client, users[1].email)  # 남의 알림은 읽음 처리되지 않는다.
+    assert client.post("/api/v1/notifications/read", json={"ids": [newest["id"]]}).json()["updated"] == 0
+    assert client.post("/api/v1/notifications/read").json()["updated"] == 0
+    client.cookies.clear()
+    login(client)
+    assert client.post("/api/v1/notifications/read", json={}).json()["updated"] == 1
+    assert [item["read"] for item in client.get("/api/v1/notifications").json()] == [True, True]
+    assert client.post("/api/v1/notifications/read").json()["updated"] == 0

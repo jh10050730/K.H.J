@@ -66,6 +66,7 @@ CREATE TABLE notification (
 	title VARCHAR(100) NOT NULL,
 	body VARCHAR(255) NOT NULL,
 	created_at DATETIME(6) NOT NULL,
+	read_at DATETIME(6),
 	PRIMARY KEY (id),
 	FOREIGN KEY(user_id) REFERENCES users (user_id),
 	FOREIGN KEY(device_id) REFERENCES devices (device_id)

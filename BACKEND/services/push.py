@@ -14,6 +14,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Iterable
 from threading import Lock
+from uuid import UUID
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
@@ -121,20 +122,23 @@ def open_session():
     return SessionLocal()
 
 
-def notify_users(user_ids: Iterable[bytes], title: str, body: str, data: dict[str, str]) -> int:
-    """사용자들의 모든 기기로 보낸다. 무효 토큰은 지운다. 보낸 건수를 돌려준다(실패해도 예외 없음)."""
+def notify_users(user_ids: Iterable[bytes], title: str, body: str, data: dict[str, str],
+                 user_data: dict[bytes, dict[str, str]] | None = None) -> int:
+    """사용자들의 모든 기기로 보낸다. user_data는 사용자별로 data에 더할 값이다.
+    무효 토큰은 지운다. 보낸 건수를 돌려준다(실패해도 예외 없음)."""
     user_ids = list(dict.fromkeys(user_ids))
+    user_data = user_data or {}
     account = service_account()
     if not user_ids or account is None:
         return 0
     sent = 0
     db = open_session()
     try:
-        tokens = db.scalars(select(PushToken.token).where(PushToken.user_id.in_(user_ids))).all()
+        rows = db.execute(select(PushToken.token, PushToken.user_id).where(PushToken.user_id.in_(user_ids))).all()
         stale = []
-        for token in tokens:
+        for token, user_id in rows:
             try:
-                if send_to_token(account, token, title, body, data):
+                if send_to_token(account, token, title, body, {**data, **user_data.get(user_id, {})}):
                     sent += 1
                 else:
                     stale.append(token)
@@ -156,9 +160,14 @@ def run_end_message(state: str, device_name: str) -> tuple[str, str]:
     return title, body.format(name=device_name)
 
 
-def notify_run_end(device_id: str, device_name: str, state: str, user_ids: list[bytes]) -> int:
-    """건조 완료·작동 중단 시 그 건조기를 선택(구독)했던 사용자에게 알린다."""
+def notify_run_end(device_id: str, device_name: str, state: str,
+                   recipients: list[tuple[bytes, bytes | None]]) -> int:
+    """건조 완료·작동 중단 시 그 건조기를 선택(구독)했던 사용자에게 알린다.
+    recipients는 (사용자 ID, 알림 이력 ID)이며, 이력 ID는 data.notification_id로 보낸다."""
     if state not in RUN_END_MESSAGES:
         return 0
     title, body = run_end_message(state, device_name)
-    return notify_users(user_ids, title, body, {"type": "run_end", "device_id": device_id, "state": state})
+    user_data = {user_id: {"notification_id": str(UUID(bytes=notification_id))}
+                 for user_id, notification_id in recipients if notification_id}
+    return notify_users([user_id for user_id, _ in recipients], title, body,
+                        {"type": "run_end", "device_id": device_id, "state": state}, user_data)

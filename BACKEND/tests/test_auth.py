@@ -43,7 +43,7 @@ def test_signup_verification_and_uuid(client, db, fake_smtp):
         "success": True, "message": "메일 발송 성공"}
     code = code_from(fake_smtp)
     check = client.post("/api/v1/check/email_code", json={"email": data["email"], "code": code})
-    assert check.json() == {"success": True, "massage": "인증 성공"}
+    assert check.json() == {"success": True, "message": "인증 성공", "massage": "인증 성공"}
     assert client.post("/api/v1/check/email_code", json={"email": data["email"], "code": code}).json()["success"] is False
     response = client.post("/api/v1/users/signup", json=data)
     assert response.json() == {"success": True, "message": "회원가입이 완료되었습니다."}

@@ -54,7 +54,7 @@ def test_signup_code_is_sent_through_brevo(client, brevo):
     assert body["to"] == [{"email": "brevo-user@example.com"}]
     code = re.search(r"[0-9]{6}", body["textContent"]).group()
     check = client.post("/api/v1/check/email_code", json={"email": email, "code": code})
-    assert check.json() == {"success": True, "massage": "인증 성공"}
+    assert check.json() == {"success": True, "message": "인증 성공", "massage": "인증 성공"}
 
 
 def test_gmail_address_is_used_as_brevo_sender_when_mail_from_is_unset(client, brevo, monkeypatch):

@@ -25,7 +25,7 @@ def update_state(device_id: str, state_data: Device_State, background: Backgroun
     if device is None:
         raise HTTPException(404, "장치가 존재하지 않습니다.")
     require_device_key(device, device_key)
-    released: list[bytes] = []
+    released: list[tuple[bytes, bytes | None]] = []
     state = apply_device_state(db, device_id, state_data, released)
     if state in FINISHED_STATES and released:
         # 응답을 보낸 뒤 FCM으로 알린다(장치 보고가 알림 때문에 늦어지지 않게).
