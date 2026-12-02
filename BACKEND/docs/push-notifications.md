@@ -9,6 +9,16 @@
 
 알림의 `data`에는 `{"type": "run_end", "device_id": "dryer-01", "state": "completed"}`가 들어 있어, 알림을 눌렀을 때 해당 건조기 화면으로 이동할 수 있습니다.
 
+## 구독 목록과 알림 이력 (기기에 저장하지 않아도 됨)
+
+- `GET /api/v1/subscribe/list`: 지금 내가 선택(알림 구독)한 건조기 목록. 형식은 `GET /api/v1/devices`와 같습니다. 가동이 끝나 알림을 보내면 선택이 풀려 목록에서 빠집니다.
+- `GET /api/v1/notifications?limit=50`: 내가 받은 알림 이력(최신순, 기본 50개·최대 100개). 푸시가 꺼져 있거나 실패해도 남으므로 재설치하거나 다른 기기로 로그인해도 그대로 보입니다.
+
+  ```json
+  [{"id": "…", "type": "run_end", "device_id": "dryer-01", "state": "completed",
+    "title": "건조 완료", "body": "1번 건조기 건조가 끝났습니다. 빨래를 꺼내 주세요.", "created_at": "2026-12-02T09:10:00.000000Z"}]
+  ```
+
 ## Flutter에서 할 일
 
 1. Firebase 프로젝트에 앱을 연결합니다: `dart pub global activate flutterfire_cli` → `flutterfire configure` (팀 Firebase 프로젝트 선택). `firebase_core`, `firebase_messaging` 패키지를 추가합니다.
@@ -35,4 +45,4 @@
 
 - 같은 폰에서 다른 계정으로 로그인해 토큰을 등록하면 토큰은 새 계정으로 옮겨집니다. 계정당 최근 10대까지 보관합니다.
 - iOS로 보내려면 Apple 개발자 계정의 APNs 키를 Firebase 콘솔(프로젝트 설정 → 클라우드 메시징)에 올려야 합니다.
-- 서버 설정: `FCM_SERVICE_ACCOUNT_JSON`(서비스 계정 키 JSON 전체). DB에는 `push_token` 테이블(마이그레이션 003)이 필요합니다.
+- 서버 설정: `FCM_SERVICE_ACCOUNT_JSON`(서비스 계정 키 JSON 전체). DB에는 `push_token`(마이그레이션 003), `notification`(마이그레이션 004) 테이블이 필요합니다.

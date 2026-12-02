@@ -133,6 +133,16 @@ class AdminInquiry(Inquiry):
     reporter: Reporter | None
 
 
+class NotificationItem(Strict):
+    id: str = Field(description="UUID")
+    type: Literal["run_end"] = Field(description="run_end: 건조 완료·작동 중단")
+    device_id: str | None
+    state: DeviceStateName | None = Field(description="run_end면 completed 또는 stopped")
+    title: str
+    body: str
+    created_at: str = Timestamp
+
+
 class AppInfo(Strict):
     app_version: str
     terms_url: str | None
@@ -165,6 +175,7 @@ RESPONSES: dict[tuple[str, str], object] = {
     ("DELETE", "/api/v1/users/me"): Result,
     ("POST", "/api/v1/push-tokens"): Result,
     ("DELETE", "/api/v1/push-tokens"): Result,
+    ("GET", "/api/v1/notifications"): list[NotificationItem],
     # 건조기
     ("GET", "/api/v1/devices"): list[DeviceStatus],
     ("GET", "/api/v1/devices/{device_id}"): DeviceStatus,
@@ -174,6 +185,7 @@ RESPONSES: dict[tuple[str, str], object] = {
     ("POST", "/api/v1/favorites"): Result,
     ("POST", "/api/v1/faverite"): Result,
     ("DELETE", "/api/v1/favorites/{device_id}"): Result,
+    ("GET", "/api/v1/subscribe/list"): list[DeviceStatus],
     ("POST", "/api/v1/subscribe/add"): Result,
     ("DELETE", "/api/v1/subscribe/delete"): Result,
     ("DELETE", "/api/v1/subscribe/delete/{device_name}"): Result,

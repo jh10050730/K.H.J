@@ -23,8 +23,8 @@ DESCRIPTION = """
 
 OPENAPI_TAGS = [
     {"name": APP_AUTH, "description": "인증 메일, 회원가입, 로그인·로그아웃, 비밀번호 찾기·변경"},
-    {"name": APP_ACCOUNT, "description": "내 정보 조회·수정·탈퇴, 푸시 알림 토큰 등록·해제 (로그인 쿠키 필요)"},
-    {"name": APP_DRYER, "description": "건조기 목록·상태 조회, 즐겨찾기, 알림 구독"},
+    {"name": APP_ACCOUNT, "description": "내 정보 조회·수정·탈퇴, 푸시 알림 토큰 등록·해제, 받은 알림 이력 (로그인 쿠키 필요)"},
+    {"name": APP_DRYER, "description": "건조기 목록·상태 조회, 즐겨찾기, 알림 구독·내 구독 목록"},
     {"name": APP_BOARD, "description": "공지 조회, 문의 작성·조회"},
     {"name": APP_INFO, "description": "앱 버전, 상태 새로고침 간격 등"},
     {"name": ADMIN, "description": "관리자 계정 전용. 일반 사용자는 403입니다."},
@@ -36,7 +36,7 @@ OPENAPI_TAGS = [
 _APP_PREFIXES = (
     (APP_AUTH, ("/api/v1/signup/", "/api/v1/check/", "/api/v1/users/signup", "/api/v1/users/login",
                 "/api/v1/logout", "/api/v1/forget/", "/api/v1/change/")),
-    (APP_ACCOUNT, ("/api/v1/users/me", "/api/v1/push-tokens")),
+    (APP_ACCOUNT, ("/api/v1/users/me", "/api/v1/push-tokens", "/api/v1/notifications")),
     (APP_DRYER, ("/api/v1/devices", "/api/v1/state/", "/api/v1/favorites", "/api/v1/faverite",
                  "/api/v1/subscribe/")),
     (APP_BOARD, ("/api/v1/notices", "/api/v1/inquiries")),

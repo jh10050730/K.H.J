@@ -111,7 +111,7 @@ def test_removed_features_have_no_routes_or_tables(client, db):
         "/devices/{device_id}/door", "/guide", "/admin/login",
         "/devices/{device_id}/events", "/users/me/history", "/users/me/history/{cycle_id}",
         "/users/me/image", "/users/me/settings", "/users/me/push-tokens",
-        "/notifications", "/notifications/stream", "/notifications/{notification_id}/read",
+        "/notifications/stream", "/notifications/{notification_id}/read",
     )
     assert all("/api/v1" + path not in paths for path in removed_routes)
     fields = schema["components"]["schemas"]["Device_State"]["properties"]
@@ -120,7 +120,7 @@ def test_removed_features_have_no_routes_or_tables(client, db):
     inspector = inspect(db.connection())
     assert set(inspector.get_table_names()) == {
         "users", "session", "devices", "state", "state_log", "subscribe", "subscribe_log", "notice", "inquiry",
-        "favorite", "push_token",
+        "favorite", "push_token", "notification",
     }
     assert {column["name"] for column in inspector.get_columns("state")} == {
         "device_id", "state", "updated_at", "unavailable", "unavailable_reason", "last_seen_at", "sensor_error",

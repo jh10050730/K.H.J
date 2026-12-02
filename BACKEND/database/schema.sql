@@ -57,6 +57,22 @@ CREATE TABLE notice (
 	FOREIGN KEY(author_id) REFERENCES users (user_id) ON DELETE SET NULL
 );
 
+CREATE TABLE notification (
+	id BINARY(16) NOT NULL,
+	user_id BINARY(16) NOT NULL,
+	device_id VARCHAR(24),
+	type VARCHAR(20) NOT NULL,
+	state VARCHAR(15),
+	title VARCHAR(100) NOT NULL,
+	body VARCHAR(255) NOT NULL,
+	created_at DATETIME(6) NOT NULL,
+	PRIMARY KEY (id),
+	FOREIGN KEY(user_id) REFERENCES users (user_id),
+	FOREIGN KEY(device_id) REFERENCES devices (device_id)
+);
+
+CREATE INDEX ix_notification_user_created ON notification (user_id, created_at);
+
 CREATE TABLE push_token (
 	token VARCHAR(512) NOT NULL,
 	user_id BINARY(16) NOT NULL,

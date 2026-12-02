@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from sqlalchemy import func, select
 
+from models.notification import Notification
 from models.push_token import PushToken
 from services import push
 from services.common import iso, utcnow
@@ -199,3 +200,57 @@ def test_push_is_off_without_service_account(client, device, users, fcm, monkeyp
 def test_broken_service_account_disables_push(monkeypatch, raw):
     monkeypatch.setenv("FCM_SERVICE_ACCOUNT_JSON", raw)
     assert push.service_account() is None
+
+
+def test_my_subscriptions_list_until_the_run_ends(client, device, users):
+    assert client.get("/api/v1/subscribe/list").status_code == 401
+    assert report(client, telemetry("used")).status_code == 200
+    login(client)
+    assert client.get("/api/v1/subscribe/list").json() == []
+    assert client.post("/api/v1/subscribe/add", json={"device_id": "dryer-01"}).json()["success"] is True
+    listed = client.get("/api/v1/subscribe/list").json()
+    assert [item["device_id"] for item in listed] == ["dryer-01"] and listed[0]["subscriber_count"] == 1
+    client.cookies.clear()
+    login(client, users[1].email)
+    assert client.get("/api/v1/subscribe/list").json() == []  # 남의 구독은 보이지 않는다.
+    assert report(client, telemetry("not_used")).status_code == 200  # 가동 종료 → 선택이 풀림
+    client.cookies.clear()
+    login(client)
+    assert client.get("/api/v1/subscribe/list").json() == []
+
+
+@pytest.mark.parametrize("minutes, end_state, title", [(50, "completed", "건조 완료"), (10, "stopped", "작동 중단")])
+def test_run_end_is_kept_in_notification_history_even_without_push(client, device, users, db, monkeypatch,
+                                                                     minutes, end_state, title):
+    monkeypatch.delenv("FCM_SERVICE_ACCOUNT_JSON", raising=False)
+    assert client.get("/api/v1/notifications").status_code == 401
+    assert finish_run(client, users, minutes=minutes) == end_state
+    history = client.get("/api/v1/notifications").json()
+    assert len(history) == 1
+    item = history[0]
+    assert item["type"] == "run_end" and item["device_id"] == "dryer-01" and item["state"] == end_state
+    assert item["title"] == title and "1번 건조기" in item["body"] and item["created_at"].endswith("Z")
+    assert client.get("/api/v1/notifications", params={"limit": 0}).status_code == 422
+    assert client.get("/api/v1/notifications", params={"limit": 101}).status_code == 422
+
+    client.cookies.clear()
+    login(client, users[1].email)
+    assert client.get("/api/v1/notifications").json() == []  # 선택하지 않은 사용자에게는 없다.
+    client.cookies.clear()
+    login(client)
+    assert client.request("DELETE", "/api/v1/users/me", json={"password": PASSWORD}).status_code == 200
+    assert db.scalar(select(func.count()).select_from(Notification)) == 0
+
+
+def test_notification_history_is_newest_first_and_limited(client, device, users):
+    finish_run(client, users, minutes=50)
+    client.cookies.clear()
+    now = utcnow()
+    assert report(client, telemetry(measured_at=iso(now + timedelta(seconds=1)))).status_code == 200
+    login(client)
+    assert client.post("/api/v1/subscribe/add", json={"device_id": "dryer-01"}).json()["success"] is True
+    assert report(client, telemetry("not_used", measured_at=iso(now + timedelta(seconds=2)))).json()["data"]["state"] \
+        == "stopped"
+    states = [item["state"] for item in client.get("/api/v1/notifications").json()]
+    assert states == ["stopped", "completed"]
+    assert [item["state"] for item in client.get("/api/v1/notifications", params={"limit": 1}).json()] == ["stopped"]

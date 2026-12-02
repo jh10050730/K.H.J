@@ -151,10 +151,14 @@ def notify_users(user_ids: Iterable[bytes], title: str, body: str, data: dict[st
     return sent
 
 
+def run_end_message(state: str, device_name: str) -> tuple[str, str]:
+    title, body = RUN_END_MESSAGES[state]
+    return title, body.format(name=device_name)
+
+
 def notify_run_end(device_id: str, device_name: str, state: str, user_ids: list[bytes]) -> int:
     """건조 완료·작동 중단 시 그 건조기를 선택(구독)했던 사용자에게 알린다."""
     if state not in RUN_END_MESSAGES:
         return 0
-    title, body = RUN_END_MESSAGES[state]
-    return notify_users(user_ids, title, body.format(name=device_name),
-                        {"type": "run_end", "device_id": device_id, "state": state})
+    title, body = run_end_message(state, device_name)
+    return notify_users(user_ids, title, body, {"type": "run_end", "device_id": device_id, "state": state})

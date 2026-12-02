@@ -10,13 +10,21 @@ from models.subscribe_log import Subscribe_log
 from models.users import Users
 from Schemas.subscribe_schema import user_want_device
 from services.common import utcnow
-from services.devices import locked_device, locked_state
+from services.devices import device_view, locked_device, locked_state
 
 router_subscribe = APIRouter()
 
 
 def is_subscribed(user_id: bytes, user_device: str, db: Session):
     return db.scalar(select(Subscribe).where(Subscribe.user_id == user_id, Subscribe.device_id == user_device).with_for_update())
+
+
+@router_subscribe.get("/api/v1/subscribe/list", summary="내가 선택(알림 구독)한 건조기 목록")
+def subscribe_list(db: Session = Depends(Create_db), user_data: Users = Depends(get_current_user)):
+    """가동이 끝나(건조 완료·작동 중단) 알림을 보내면 선택이 풀리므로 목록에서 빠진다."""
+    devices = db.scalars(select(Devices).join(Subscribe, Subscribe.device_id == Devices.device_id)
+                         .where(Subscribe.user_id == user_data.user_id).order_by(Devices.device_id)).all()
+    return [device_view(db, device) for device in devices]
 
 
 @router_subscribe.post("/api/v1/subscribe/add")

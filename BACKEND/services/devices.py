@@ -6,12 +6,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from models.devices import Devices
+from models.notification import Notification
 from models.state import State
 from models.state_log import State_log
 from models.subscribe import Subscribe
 from models.subscribe_log import Subscribe_log
 from Schemas.senser_schema import Device_State
 from services.common import iso, utc, utcnow
+from services.push import run_end_message
 
 IDLE_STATES = {"not_used", "completed", "stopped"}
 RUNNING_STATES = {"used", "paused"}
@@ -77,7 +79,7 @@ def apply_device_state(db: Session, device_id: str, data: Device_State,
     if measured_at > received_at + timedelta(minutes=5):
         raise HTTPException(422, "미래의 측정 시각은 허용되지 않습니다.")
 
-    locked_device(db, device_id)
+    device = locked_device(db, device_id)
     state = locked_state(db, device_id)
     if state is None:
         state = State(device_id=device_id, state="not_used", updated_at=measured_at)
@@ -93,7 +95,11 @@ def apply_device_state(db: Session, device_id: str, data: Device_State,
         if new_state in IDLE_STATES:
             subscriptions = db.scalars(select(Subscribe).where(Subscribe.device_id == device_id)
                                        .with_for_update()).all()
+            message = run_end_message(new_state, device.device_name) if new_state in FINISHED_STATES else None
             for subscription in subscriptions:
+                if message:  # 앱 알림 탭에 남길 이력(푸시는 응답 뒤에 보낸다)
+                    db.add(Notification(user_id=subscription.user_id, device_id=device_id, type="run_end",
+                                        state=new_state, title=message[0], body=message[1], created_at=measured_at))
                 db.add(Subscribe_log(user_id=subscription.user_id, device_id=device_id,
                                      state="not_subscribed", created_at=measured_at))
                 db.delete(subscription)
