@@ -1,0 +1,145 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:jhy_flutter_app/core/api_client.dart';
+import 'package:jhy_flutter_app/core/auth_repository.dart';
+import 'package:jhy_flutter_app/core/models.dart';
+
+const testUser = UserProfile(
+  userId: 'u1',
+  email: 'kim@dsm.hs.kr',
+  name: '김예준',
+  number: '2416',
+  isAdmin: false,
+);
+
+const testAdmin = UserProfile(
+  userId: 'a1',
+  email: 'admin@dsm.hs.kr',
+  name: '관리자',
+  number: '1101',
+  isAdmin: true,
+);
+
+class FakeAuthRepository implements AuthRepository {
+  FakeAuthRepository({this.profile = testUser});
+
+  UserProfile profile;
+  ApiException? loginError;
+  ApiException? meError;
+  ApiException? logoutError;
+  ApiException? signupError;
+  final List<String> calls = [];
+
+  /// 로그인에 성공하면 true. [meError]는 로그인 전(쿠키 없음)에만 적용된다.
+  bool loggedIn = false;
+
+  @override
+  Future<void> login(String email, String password) async {
+    calls.add('login:$email');
+    final error = loginError;
+    if (error != null) throw error;
+    loggedIn = true;
+  }
+
+  @override
+  Future<UserProfile> me() async {
+    calls.add('me');
+    final error = meError;
+    if (error != null && !loggedIn) throw error;
+    return profile;
+  }
+
+  @override
+  Future<void> logout() async {
+    calls.add('logout');
+    final error = logoutError;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<UserProfile> updateProfile({String? name, String? number}) async {
+    calls.add('updateProfile:$name:$number');
+    profile = UserProfile(
+      userId: profile.userId,
+      email: profile.email,
+      name: name ?? profile.name,
+      number: number ?? profile.number,
+      isAdmin: profile.isAdmin,
+    );
+    return profile;
+  }
+
+  @override
+  Future<void> sendSignupCode(String email) async {
+    calls.add('sendSignupCode:$email');
+    final error = signupError;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<void> verifySignupCode(String email, String code) async =>
+      calls.add('verifySignupCode:$email:$code');
+
+  @override
+  Future<void> signup({
+    required String email,
+    required String name,
+    required String number,
+    required String password,
+  }) async => calls.add('signup:$email:$name:$number');
+
+  @override
+  Future<void> forgotPassword({
+    required String email,
+    required String name,
+    required String number,
+  }) async {
+    calls.add('forgotPassword:$email:$name:$number');
+    final error = signupError;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<void> verifyForgotCode(String email, String code) async =>
+      calls.add('verifyForgotCode:$email:$code');
+
+  @override
+  Future<void> changePasswordAuth(String current) async =>
+      calls.add('changePasswordAuth');
+
+  @override
+  Future<void> changePassword(String next) async => calls.add('changePassword');
+}
+
+/// dio 요청을 가로채 정해진 JSON으로 답하는 어댑터.
+class FakeAdapter implements HttpClientAdapter {
+  FakeAdapter(this.handler);
+
+  final FutureOr<ResponseBody> Function(RequestOptions options) handler;
+  final List<RequestOptions> requests = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    return handler(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+ResponseBody jsonBody(Object body, [int status = 200]) =>
+    ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: ['application/json; charset=utf-8'],
+      },
+    );

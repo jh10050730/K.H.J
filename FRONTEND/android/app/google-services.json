@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "475435813951",
+    "project_id": "khj-dryer",
+    "storage_bucket": "khj-dryer.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:475435813951:android:4d33b36c61af167673fc8a",
+        "android_client_info": {
+          "package_name": "com.teamjhy.jhy_flutter_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKtgSb4MAdp9IjOkvbGCaf6IS6FeTAEns"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
