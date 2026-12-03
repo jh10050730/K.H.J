@@ -12,9 +12,53 @@
  *    RELAY_SECRET 값을 MAIL_RELAY_SECRET에 넣는다.
  *
  * 비밀값이 새더라도 6자리 인증번호 메일만 보낼 수 있도록 본문은 여기서 만든다.
+ * 문구는 백엔드 auth/auth_email.py 의 verification_mail()과 같게 유지한다.
+ *
+ * 코드를 바꾼 뒤에는 배포 → 배포 관리 → (연필) → 버전: 새 버전 → 배포 로 다시 배포한다.
+ * 이렇게 하면 웹 앱 URL(MAIL_RELAY_URL)이 그대로 유지된다.
  */
-var SUBJECT = 'J.H.Y-이메일 인증번호';
 var SENDER_NAME = 'K.H.J';
+var ACCENT = '#9443F9';
+var LIFETIME_MINUTES = 5;
+var PURPOSE_TEXT = {signup: '회원가입', reset: '비밀번호 재설정'};
+
+function buildMail(code, purpose) {
+  var what = PURPOSE_TEXT[purpose] || '이메일 확인';
+  var subject = '[K.H.J] ' + what + ' 인증번호: ' + code;
+  var text = [
+    '안녕하세요, K.H.J 기숙사 건조기 알림입니다.',
+    '',
+    what + '을 위한 이메일 인증번호를 알려 드려요.',
+    '',
+    '    인증번호: ' + code,
+    '',
+    '앱의 인증번호 입력 칸에 위 6자리 숫자를 입력해 주세요.',
+    '인증번호는 ' + LIFETIME_MINUTES + '분 동안만 쓸 수 있어요. 시간이 지났다면 앱에서 다시 요청해 주세요.',
+    '',
+    '직접 요청하지 않았다면 이 메일은 무시해 주세요. 다른 사람이 이메일 주소를 잘못 입력했을 수 있어요.',
+    '',
+    'K.H.J 팀 드림',
+    '이 메일은 발신 전용이라 답장을 받을 수 없어요.'
+  ].join('\n');
+  var spaced = code.split('').join('&nbsp;');
+  var html =
+    '<!DOCTYPE html><html lang="ko"><body style="margin:0;padding:0;background:#f4f4f7;">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f7;padding:32px 12px;"><tr><td align="center">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;overflow:hidden;font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;color:#111111;">' +
+    '<tr><td style="background:' + ACCENT + ';padding:22px 28px;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:1px;">K.H.J</td></tr>' +
+    '<tr><td style="padding:28px 28px 8px;">' +
+    '<p style="margin:0 0 6px;font-size:13px;color:' + ACCENT + ';font-weight:700;">기숙사 건조기 알림</p>' +
+    '<p style="margin:0 0 18px;font-size:20px;font-weight:700;line-height:1.4;">' + what + ' 인증번호를 알려 드려요</p>' +
+    '<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#444444;">앱의 인증번호 입력 칸에 아래 6자리 숫자를 입력해 주세요.</p>' +
+    '<div style="background:#f3ecfe;border:1px solid #d9c2fc;border-radius:12px;padding:18px 0;text-align:center;font-size:32px;font-weight:700;letter-spacing:4px;color:#3d1477;">' + spaced + '</div>' +
+    '<p style="margin:18px 0 0;font-size:14px;line-height:1.6;color:#444444;">인증번호는 <b>' + LIFETIME_MINUTES + '분</b> 동안만 쓸 수 있어요. 시간이 지났다면 앱에서 다시 요청해 주세요.</p>' +
+    '</td></tr>' +
+    '<tr><td style="padding:20px 28px 26px;"><p style="margin:0;padding-top:16px;border-top:1px solid #eeeeee;font-size:12px;line-height:1.6;color:#888888;">' +
+    '직접 요청하지 않았다면 이 메일은 무시해 주세요. 다른 사람이 이메일 주소를 잘못 입력했을 수 있어요.<br>이 메일은 발신 전용이라 답장을 받을 수 없어요.</p></td></tr>' +
+    '</table><p style="margin:14px 0 0;font-size:11px;color:#aaaaaa;font-family:sans-serif;">K.H.J 팀</p>' +
+    '</td></tr></table></body></html>';
+  return {subject: subject, text: text, html: html};
+}
 
 function doPost(e) {
   try {
@@ -32,7 +76,10 @@ function doPost(e) {
     if (MailApp.getRemainingDailyQuota() < 1) {
       return reply(false, 'daily quota exceeded');
     }
-    MailApp.sendEmail(data.to, SUBJECT, '인증 번호는 ' + data.code + ' 입니다.', {name: SENDER_NAME});
+    // purpose는 정해진 값만 쓴다(그 밖의 값은 '이메일 확인' 문구).
+    var purpose = data.purpose === 'reset' ? 'reset' : (data.purpose === 'signup' ? 'signup' : 'other');
+    var mail = buildMail(data.code, purpose);
+    MailApp.sendEmail(data.to, mail.subject, mail.text, {name: SENDER_NAME, htmlBody: mail.html});
     return reply(true);
   } catch (err) {
     return reply(false, 'error');

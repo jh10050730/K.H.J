@@ -144,7 +144,7 @@ def test_password_reset_unlocks_login(client, users, db, fake_smtp):
         fail_login(client)
     body = {"email": users[0].email, "name": users[0].name, "number": users[0].number}
     assert client.post("/api/v1/forget/password", json=body).json()["success"] is True
-    code = re.search(r"[0-9]{6}", fake_smtp[-1].get_content()).group()
+    code = re.search(r"[0-9]{6}", fake_smtp[-1].get_body(("plain",)).get_content()).group()
     check = client.post("/api/v1/forget/check/email_code", json={"email": users[0].email, "code": code})
     assert check.json()["success"] is True
     new_password = "Another-Password-456!"
@@ -166,7 +166,7 @@ def test_lock_limits_are_configurable(client, users, monkeypatch):
 
 def verified_signup(client, fake_smtp, email, number):
     client.post("/api/v1/signup/email", json={"email": email})
-    code = re.search(r"[0-9]{6}", fake_smtp[-1].get_content()).group()
+    code = re.search(r"[0-9]{6}", fake_smtp[-1].get_body(("plain",)).get_content()).group()
     client.post("/api/v1/check/email_code", json={"email": email, "code": code})
     return client.post("/api/v1/users/signup",
                        json={"email": email, "password": PASSWORD, "name": "새사용자", "number": number})

@@ -16,7 +16,55 @@ from fastapi import HTTPException
 
 # Render 무료 플랜처럼 SMTP 포트(25·465·587)가 막힌 곳에서는 HTTPS(443)로 보낸다(Brevo API 또는 Gmail 중계).
 BREVO_URL = "https://api.brevo.com/v3/smtp/email"
-_MAIL_SUBJECT = "J.H.Y-이메일 인증번호"
+_PURPOSE_TEXT = {"signup": "회원가입", "reset": "비밀번호 재설정"}
+_ACCENT = "#9443F9"
+
+
+def verification_mail(code: str, purpose: str = "signup") -> tuple[str, str, str]:
+    """인증 메일의 (제목, 일반 텍스트 본문, HTML 본문).
+
+    Gmail 중계(docs/gmail-relay.gs)도 같은 문구를 쓴다. 바꿀 때는 두 곳을 함께 고친다.
+    """
+    what = _PURPOSE_TEXT.get(purpose, "이메일 확인")
+    minutes = _LIFETIME // 60
+    subject = f"[K.H.J] {what} 인증번호: {code}"
+    text = "\n".join([
+        "안녕하세요, K.H.J 기숙사 건조기 알림입니다.",
+        "",
+        f"{what}을 위한 이메일 인증번호를 알려 드려요.",
+        "",
+        f"    인증번호: {code}",
+        "",
+        "앱의 인증번호 입력 칸에 위 6자리 숫자를 입력해 주세요.",
+        f"인증번호는 {minutes}분 동안만 쓸 수 있어요. 시간이 지났다면 앱에서 다시 요청해 주세요.",
+        "",
+        "직접 요청하지 않았다면 이 메일은 무시해 주세요. 다른 사람이 이메일 주소를 잘못 입력했을 수 있어요.",
+        "",
+        "K.H.J 팀 드림",
+        "이 메일은 발신 전용이라 답장을 받을 수 없어요.",
+    ])
+    spaced = "&nbsp;".join(code)
+    html = f"""<!DOCTYPE html>
+<html lang="ko"><body style="margin:0;padding:0;background:#f4f4f7;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f7;padding:32px 12px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;overflow:hidden;font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;color:#111111;">
+<tr><td style="background:{_ACCENT};padding:22px 28px;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:1px;">K.H.J</td></tr>
+<tr><td style="padding:28px 28px 8px;">
+<p style="margin:0 0 6px;font-size:13px;color:{_ACCENT};font-weight:700;">기숙사 건조기 알림</p>
+<p style="margin:0 0 18px;font-size:20px;font-weight:700;line-height:1.4;">{what} 인증번호를 알려 드려요</p>
+<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#444444;">앱의 인증번호 입력 칸에 아래 6자리 숫자를 입력해 주세요.</p>
+<div style="background:#f3ecfe;border:1px solid #d9c2fc;border-radius:12px;padding:18px 0;text-align:center;font-size:32px;font-weight:700;letter-spacing:4px;color:#3d1477;">{spaced}</div>
+<p style="margin:18px 0 0;font-size:14px;line-height:1.6;color:#444444;">인증번호는 <b>{minutes}분</b> 동안만 쓸 수 있어요. 시간이 지났다면 앱에서 다시 요청해 주세요.</p>
+</td></tr>
+<tr><td style="padding:20px 28px 26px;">
+<p style="margin:0;padding-top:16px;border-top:1px solid #eeeeee;font-size:12px;line-height:1.6;color:#888888;">직접 요청하지 않았다면 이 메일은 무시해 주세요. 다른 사람이 이메일 주소를 잘못 입력했을 수 있어요.<br>이 메일은 발신 전용이라 답장을 받을 수 없어요.</p>
+</td></tr>
+</table>
+<p style="margin:14px 0 0;font-size:11px;color:#aaaaaa;font-family:sans-serif;">K.H.J 팀</p>
+</td></tr></table>
+</body></html>"""
+    return subject, text, html
 
 # The verification store belongs to one API process.
 _lock = Lock()
@@ -69,14 +117,14 @@ def _mail_transport() -> tuple[str, str, str]:
     raise HTTPException(503, "메일 발송 설정이 필요합니다.")
 
 
-def _send_via_relay(url: str, secret: str, to: str, code: str) -> None:
+def _send_via_relay(url: str, secret: str, to: str, code: str, purpose: str) -> None:
     """Apps Script 중계는 인증번호만 받아 본문을 직접 만든다(비밀값이 새도 임의 메일은 못 보냄).
 
     Apps Script 웹 앱은 POST에 302로 응답하고 결과는 리디렉션된 주소에서 GET으로 받는다.
     urllib은 POST의 302를 본문 없는 GET으로 따라가므로 그대로 동작한다. 결과는 항상 200이라
     응답 JSON의 ok 값으로 성공 여부를 판단한다.
     """
-    payload = json.dumps({"secret": secret, "to": to, "code": code}).encode()
+    payload = json.dumps({"secret": secret, "to": to, "code": code, "purpose": purpose}).encode()
     request = urllib.request.Request(url, data=payload, method="POST",
                                      headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=15) as response:
@@ -89,18 +137,19 @@ def _send_via_relay(url: str, secret: str, to: str, code: str) -> None:
         raise OSError("mail relay refused the request")
 
 
-def _send_mail(transport: tuple[str, str, str], to: str, code: str) -> None:
+def _send_mail(transport: tuple[str, str, str], to: str, code: str, purpose: str = "signup") -> None:
     kind, sender, secret = transport
     if kind == "relay":
-        _send_via_relay(sender, secret, to, code)
+        _send_via_relay(sender, secret, to, code, purpose)
         return
-    body = "인증 번호는 " + code + " 입니다."
+    subject, text, html = verification_mail(code, purpose)
     if kind == "brevo":
         payload = {
             "sender": {"name": os.getenv("MAIL_FROM_NAME") or "K.H.J", "email": sender},
             "to": [{"email": to}],
-            "subject": _MAIL_SUBJECT,
-            "textContent": body,
+            "subject": subject,
+            "textContent": text,
+            "htmlContent": html,
         }
         request = urllib.request.Request(
             BREVO_URL, data=json.dumps(payload).encode(), method="POST",
@@ -109,8 +158,9 @@ def _send_mail(transport: tuple[str, str, str], to: str, code: str) -> None:
         with urllib.request.urlopen(request, timeout=10):
             return
     message = EmailMessage()
-    message["From"], message["To"], message["Subject"] = sender, to, _MAIL_SUBJECT
-    message.set_content(body)
+    message["From"], message["To"], message["Subject"] = sender, to, subject
+    message.set_content(text)
+    message.add_alternative(html, subtype="html")
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context(), timeout=10) as smtp:
         smtp.login(sender, secret)
         smtp.send_message(message)
@@ -137,7 +187,7 @@ def make_and_send_email_number(email: str, purpose: str = "signup"):
         _verifications[key] = record
 
     try:
-        _send_mail(transport, email, code)
+        _send_mail(transport, email, code, purpose)
     except BaseException as error:
         with _lock:
             if _verifications.get(key) is record:

@@ -49,7 +49,8 @@ def test_signup_code_is_sent_through_relay(client, relay):
     request, timeout = sent[-1]
     assert request.full_url == RELAY_URL and request.get_method() == "POST" and timeout == 15
     body = json.loads(request.data.decode())
-    assert set(body) == {"secret", "to", "code"}  # 본문은 중계가 만든다.
+    assert set(body) == {"secret", "to", "code", "purpose"}  # 본문은 중계가 만든다.
+    assert body["purpose"] == "signup"
     assert body["secret"] == RELAY_SECRET and body["to"] == "relay-user@example.com"
     check = client.post("/api/v1/check/email_code", json={"email": email, "code": body["code"]})
     assert check.json() == {"success": True, "message": "인증 성공", "massage": "인증 성공"}
@@ -93,3 +94,14 @@ def test_brevo_takes_priority_over_relay(client, relay, monkeypatch):
     monkeypatch.setenv("MAIL_FROM", "khj@example.com")
     assert client.post("/api/v1/signup/email", json={"email": "a@example.com"}).status_code == 200
     assert sent[-1][0].full_url == "https://api.brevo.com/v3/smtp/email"
+
+
+def test_verification_mail_is_branded_and_explains_the_code():
+    from auth.auth_email import verification_mail
+
+    subject, text, html = verification_mail("123456", "signup")
+    assert subject == "[K.H.J] 회원가입 인증번호: 123456"
+    assert "J.H.Y" not in subject + text + html
+    assert "123456" in text and "5분" in text and "직접 요청하지 않았다면" in text
+    assert "1&nbsp;2&nbsp;3&nbsp;4&nbsp;5&nbsp;6" in html
+    assert verification_mail("654321", "reset")[0] == "[K.H.J] 비밀번호 재설정 인증번호: 654321"

@@ -15,7 +15,7 @@ from services.common import utcnow
 
 
 def code_from(messages):
-    return re.search(r"[0-9]{6}", messages[-1].get_content()).group()
+    return re.search(r"[0-9]{6}", messages[-1].get_body(("plain",)).get_content()).group()
 
 
 def test_active_notion_contract_is_preserved():
