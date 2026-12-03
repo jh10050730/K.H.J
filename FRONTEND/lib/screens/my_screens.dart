@@ -1067,7 +1067,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   Widget build(BuildContext context) => _AccountFormPage(
     heading: const AccountHeading(
       title: '프로필 설정',
-      description: '이름·성별과 비밀번호를 바꿀 수 있어요.',
+      description: '이름과 비밀번호를 바꿀 수 있어요.',
     ),
     children: [
       AccountCard(
