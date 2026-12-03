@@ -52,7 +52,10 @@ def update_profile(data: ProfilePatch, db: Session = Depends(Create_db), user: U
         if taken is not None:
             raise HTTPException(409, "이미 등록된 학번입니다.")
         user.number = data.number
-    if data.gender is not None:
+    # 성별은 회원가입 때 정하고 바꿀 수 없다. 성별 도입 전 가입자(null)만 한 번 정할 수 있다.
+    if data.gender is not None and data.gender != user.gender:
+        if user.gender is not None:
+            raise HTTPException(409, "성별은 가입할 때 정한 뒤에는 바꿀 수 없습니다.")
         user.gender = data.gender
     db.commit()
     return profile_view(user)

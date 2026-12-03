@@ -1110,8 +1110,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   // 관리자는 모든 세탁실을 보므로 성별을 고르지 않는다.
                   if (AppScope.of(context).session.user?.isAdmin != true) ...[
                     const SizedBox(height: 16),
+                    // 성별은 가입 때 정하면 바꿀 수 없다. 성별 도입 전에 가입해
+                    // 비어 있는 계정만 여기서 한 번 정할 수 있다.
                     GenderPicker(
                       value: _gender ?? _savedGender(context),
+                      locked: _savedGender(context) != null,
                       onChanged: _saving
                           ? (_) {}
                           : (value) => setState(() => _gender = value),
@@ -1172,7 +1175,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     final nameChanged =
         enteredName.isNotEmpty && enteredName != session.user?.name;
     final gender = _gender;
-    final genderChanged = gender != null && gender != session.user?.gender;
+    final genderChanged =
+        gender != null && session.user?.gender == null;
+    if (genderChanged && !await _confirmGender(gender)) return;
+    if (!mounted) return;
     if (nameChanged || genderChanged) {
       setState(() => _saving = true);
       final error = await session.updateProfile(
@@ -1188,6 +1194,30 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       }
     }
     Navigator.of(context).pop();
+  }
+
+  /// 성별은 한 번 정하면 바꿀 수 없으니 저장 전에 확인한다.
+  Future<bool> _confirmGender(Gender gender) async {
+    final ok = await showJhyDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.jhy.surface,
+        title: Text('성별을 ${gender.label}로 정할까요?'),
+        content: const Text('한 번 정하면 바꿀 수 없어요. 성별에 맞는 세탁실만 보이게 돼요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            key: const Key('confirmGender'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('정하기'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
   }
 }
 

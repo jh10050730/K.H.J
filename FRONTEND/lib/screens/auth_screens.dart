@@ -1801,10 +1801,18 @@ String _objectParticle(String word) {
 
 /// 성별 고르기(회원가입·프로필 설정). 남자면 남자 세탁실만, 여자면 여자 세탁실만 보인다.
 class GenderPicker extends StatelessWidget {
-  const GenderPicker({required this.value, required this.onChanged, super.key});
+  const GenderPicker({
+    required this.value,
+    required this.onChanged,
+    this.locked = false,
+    super.key,
+  });
 
   final Gender? value;
   final ValueChanged<Gender> onChanged;
+
+  /// 이미 정한 성별(바꿀 수 없음)을 보여 줄 때.
+  final bool locked;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -1819,18 +1827,42 @@ class GenderPicker extends StatelessWidget {
         children: [
           for (final gender in Gender.values) ...[
             if (gender != Gender.values.first) const SizedBox(width: 12),
-            Expanded(child: _GenderOption(
-              gender: gender,
-              selected: value == gender,
-              onTap: () => onChanged(gender),
-            )),
+            Expanded(
+              child: Opacity(
+                opacity: locked && value != gender ? .4 : 1,
+                child: _GenderOption(
+                  gender: gender,
+                  selected: value == gender,
+                  onTap: locked ? null : () => onChanged(gender),
+                ),
+              ),
+            ),
           ],
         ],
       ),
       const SizedBox(height: 6),
-      Text(
-        '성별에 맞는 세탁실(남자·여자)의 건조기만 보여 드려요.',
-        style: TextStyle(color: context.jhy.authHint, fontSize: 12),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1, right: 4),
+            child: Icon(
+              locked ? Icons.lock_outline : Icons.info_outline,
+              size: 14,
+              color: context.jhy.authHint,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              locked
+                  ? '가입할 때 정한 성별은 바꿀 수 없어요.'
+                  : '성별에 맞는 세탁실(남자·여자)의 건조기만 보여 드려요. '
+                        '정한 뒤에는 바꿀 수 없어요.',
+              key: const Key('genderNote'),
+              style: TextStyle(color: context.jhy.authHint, fontSize: 12),
+            ),
+          ),
+        ],
       ),
     ],
   );
@@ -1845,7 +1877,9 @@ class _GenderOption extends StatelessWidget {
 
   final Gender gender;
   final bool selected;
-  final VoidCallback onTap;
+
+  /// null이면 누를 수 없다(이미 정한 성별).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(

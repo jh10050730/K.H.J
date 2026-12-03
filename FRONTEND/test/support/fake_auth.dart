@@ -70,6 +70,10 @@ class FakeAuthRepository implements AuthRepository {
           ? 'updateProfile:$name:$number'
           : 'updateProfile:$name:$number:${gender.api}',
     );
+    // 서버와 같이: 이미 정한 성별은 바꿀 수 없다.
+    if (gender != null && profile.gender != null && gender != profile.gender) {
+      throw const ApiException('성별은 가입할 때 정한 뒤에는 바꿀 수 없습니다.', status: 409);
+    }
     profile = UserProfile(
       userId: profile.userId,
       email: profile.email,
