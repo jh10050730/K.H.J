@@ -104,4 +104,4 @@ def test_verification_mail_is_branded_and_explains_the_code():
     assert "J.H.Y" not in subject + text + html
     assert "123456" in text and "5분" in text and "직접 요청하지 않았다면" in text
     assert "1&nbsp;2&nbsp;3&nbsp;4&nbsp;5&nbsp;6" in html
-    assert verification_mail("654321", "reset")[0] == "[K.H.J] 비밀번호 재설정 인증번호: 654321"
+    assert verification_mail("654321", "reset")[0] == "[K.H.J] 비밀번호 찾기 인증번호: 654321"

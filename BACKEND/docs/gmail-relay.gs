@@ -20,7 +20,7 @@
 var SENDER_NAME = 'K.H.J';
 var ACCENT = '#9443F9';
 var LIFETIME_MINUTES = 5;
-var PURPOSE_TEXT = {signup: '회원가입', reset: '비밀번호 재설정'};
+var PURPOSE_TEXT = {signup: '회원가입', reset: '비밀번호 찾기'};
 
 function buildMail(code, purpose) {
   var what = PURPOSE_TEXT[purpose] || '이메일 확인';
