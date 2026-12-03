@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from Schemas.fields import DeviceID, Name, StudentNumber, nonblank
+from Schemas.fields import DeviceID, Gender, Name, StudentNumber, nonblank
 
 Title = Annotated[str, Field(min_length=1, max_length=200), AfterValidator(nonblank)]
 Content = Annotated[str, Field(min_length=1, max_length=10000), AfterValidator(nonblank)]
@@ -13,6 +13,7 @@ class ProfilePatch(BaseModel):
 
     name: Name | None = None
     number: StudentNumber | None = None
+    gender: Gender | None = None
 
 
 class NoticeCreate(BaseModel):

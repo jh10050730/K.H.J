@@ -34,7 +34,7 @@ def lock_user(db: Session, user: Users) -> Users:
 
 def profile_view(user: Users) -> dict:
     return {"user_id": uid(user.user_id), "email": user.email, "name": user.name,
-            "number": user.number, "is_admin": is_admin(user)}
+            "number": user.number, "gender": user.gender, "is_admin": is_admin(user)}
 
 
 @router_account.get("/api/v1/users/me")
@@ -52,6 +52,8 @@ def update_profile(data: ProfilePatch, db: Session = Depends(Create_db), user: U
         if taken is not None:
             raise HTTPException(409, "이미 등록된 학번입니다.")
         user.number = data.number
+    if data.gender is not None:
+        user.gender = data.gender
     db.commit()
     return profile_view(user)
 

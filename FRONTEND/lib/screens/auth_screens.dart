@@ -8,6 +8,7 @@ import '../app_theme.dart';
 import '../core/api_client.dart';
 import '../core/app_services.dart';
 import '../core/auth_repository.dart';
+import '../core/models.dart';
 import '../widgets.dart';
 import 'main_shell.dart';
 
@@ -337,6 +338,9 @@ class _SignupScreenState extends State<SignupScreen> {
   String? _grade;
   String? _classroom;
   String? _number;
+
+  /// 성별에 따라 앱이 남자·여자 세탁실 중 하나만 보여 준다.
+  Gender? _gender;
   final _name = TextEditingController();
   final _password = TextEditingController();
   final _passwordConfirm = TextEditingController();
@@ -376,7 +380,8 @@ class _SignupScreenState extends State<SignupScreen> {
             ? null
             : '학년·반·번호를 모두 골라 주세요.';
       case 1:
-        return _name.text.trim().isEmpty ? '이름을 입력해 주세요.' : null;
+        if (_name.text.trim().isEmpty) return '이름을 입력해 주세요.';
+        return _gender == null ? '성별을 골라 주세요.' : null;
       case 2:
         if (_password.text.length < 8) return '비밀번호는 8자 이상이어야 해요.';
         if (_password.text != _passwordConfirm.text) return '비밀번호가 서로 달라요.';
@@ -456,6 +461,7 @@ class _SignupScreenState extends State<SignupScreen> {
           classroom: _classroom!.replaceAll(RegExp(r'\D'), ''),
           number: _number!.replaceAll(RegExp(r'\D'), ''),
         ),
+        gender: _gender!,
         password: _password.text,
       );
     } on ApiException catch (error) {
@@ -497,7 +503,7 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget build(BuildContext context) {
     final titles = [
       '학년, 반, 번호를 알려주세요.',
-      '이름을 입력해주세요',
+      '이름과 성별을 알려주세요',
       '비밀번호를 입력해주세요',
       '이메일 인증을 완료해주세요',
     ];
@@ -711,6 +717,14 @@ class _SignupScreenState extends State<SignupScreen> {
               label: '이름',
               hint: '이름을 입력해주세요',
               controller: _name,
+            ),
+            const SizedBox(height: 12),
+            GenderPicker(
+              value: _gender,
+              onChanged: (value) => setState(() {
+                _gender = value;
+                if (_error == '성별을 골라 주세요.') _error = null;
+              }),
             ),
             _FieldMessage(error: _error),
           ],
@@ -1223,7 +1237,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     stepCount: 3,
     title: _step == 0 ? '비밀번호를 잊으셨나요?' : '인증번호로 변경을 완수하세요.',
     description: _step == 0
-        ? '비밀번호를 찾기 위해 학번이름과 이메일을 입력해주세요'
+        ? '비밀번호를 찾기 위해 학번, 이름과 이메일을 입력해 주세요'
         : '인증번호를 보냈습니다.\n인증을 모두 완성해주세요.',
     overlay: _accountNotFound
         ? _AccountNotFoundSheet(
@@ -1783,4 +1797,100 @@ String _objectParticle(String word) {
   final code = word.codeUnitAt(word.length - 1);
   if (code < 0xAC00 || code > 0xD7A3) return '을';
   return (code - 0xAC00) % 28 == 0 ? '를' : '을';
+}
+
+/// 성별 고르기(회원가입·프로필 설정). 남자면 남자 세탁실만, 여자면 여자 세탁실만 보인다.
+class GenderPicker extends StatelessWidget {
+  const GenderPicker({required this.value, required this.onChanged, super.key});
+
+  final Gender? value;
+  final ValueChanged<Gender> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text(
+        '성별',
+        style: TextStyle(fontSize: 16, height: 1, fontWeight: FontWeight.w500),
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          for (final gender in Gender.values) ...[
+            if (gender != Gender.values.first) const SizedBox(width: 12),
+            Expanded(child: _GenderOption(
+              gender: gender,
+              selected: value == gender,
+              onTap: () => onChanged(gender),
+            )),
+          ],
+        ],
+      ),
+      const SizedBox(height: 6),
+      Text(
+        '성별에 맞는 세탁실(남자·여자)의 건조기만 보여 드려요.',
+        style: TextStyle(color: context.jhy.authHint, fontSize: 12),
+      ),
+    ],
+  );
+}
+
+class _GenderOption extends StatelessWidget {
+  const _GenderOption({
+    required this.gender,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Gender gender;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: gender.label,
+    excludeSemantics: true,
+    child: Material(
+      color: selected
+          ? JhyColors.purple.withValues(alpha: .16)
+          : context.jhy.inputFill,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: selected ? JhyColors.purple : context.jhy.authBorder,
+          width: selected ? 1.6 : 1,
+        ),
+      ),
+      child: InkWell(
+        key: Key('signupGender_${gender.api}'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: SizedBox(
+          height: 52,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                selected ? Icons.check_circle : Icons.circle_outlined,
+                size: 20,
+                color: selected ? JhyColors.purple : context.jhy.authIcon,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                gender.label,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? context.jhy.brandText : context.jhy.text,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

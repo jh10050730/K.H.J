@@ -47,6 +47,24 @@ class DeviceStatus {
   final int subscriberCount;
 }
 
+/// 회원 성별. 남자는 남자 세탁실만, 여자는 여자 세탁실만 본다.
+enum Gender {
+  male('male', '남자'),
+  female('female', '여자');
+
+  const Gender(this.api, this.label);
+
+  /// 서버 값(male·female).
+  final String api;
+  final String label;
+
+  static Gender? fromApi(Object? value) => switch (value) {
+    'male' => Gender.male,
+    'female' => Gender.female,
+    _ => null,
+  };
+}
+
 class UserProfile {
   const UserProfile({
     required this.userId,
@@ -54,6 +72,7 @@ class UserProfile {
     required this.name,
     required this.number,
     required this.isAdmin,
+    this.gender,
   });
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
@@ -62,6 +81,7 @@ class UserProfile {
     name: json['name'] as String,
     number: json['number'] as String,
     isAdmin: json['is_admin'] as bool,
+    gender: Gender.fromApi(json['gender']),
   );
 
   final String userId;
@@ -71,6 +91,9 @@ class UserProfile {
   /// 학번 4자리(학년 1 + 반 1 + 번호 2).
   final String number;
   final bool isAdmin;
+
+  /// 성별 도입 전에 가입한 계정은 null(세탁실을 모두 보여 준다).
+  final Gender? gender;
 }
 
 class Notice {

@@ -13,7 +13,11 @@ abstract class AuthRepository {
   Future<void> login(String email, String password);
   Future<UserProfile> me();
   Future<void> logout();
-  Future<UserProfile> updateProfile({String? name, String? number});
+  Future<UserProfile> updateProfile({
+    String? name,
+    String? number,
+    Gender? gender,
+  });
 
   Future<void> sendSignupCode(String email);
   Future<void> verifySignupCode(String email, String code);
@@ -21,6 +25,7 @@ abstract class AuthRepository {
     required String email,
     required String name,
     required String number,
+    required Gender gender,
     required String password,
   });
 
@@ -63,11 +68,14 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<UserProfile> updateProfile({String? name, String? number}) async =>
-      UserProfile.fromJson(
+  Future<UserProfile> updateProfile({
+    String? name,
+    String? number,
+    Gender? gender,
+  }) async => UserProfile.fromJson(
         await api.patch<Map<String, dynamic>>(
           '/api/v1/users/me',
-          body: {'name': ?name, 'number': ?number},
+          body: {'name': ?name, 'number': ?number, 'gender': ?gender?.api},
         ),
       );
 
@@ -84,11 +92,13 @@ class ApiAuthRepository implements AuthRepository {
     required String email,
     required String name,
     required String number,
+    required Gender gender,
     required String password,
   }) => _result('/api/v1/users/signup', {
     'email': email,
     'name': name,
     'number': number,
+    'gender': gender.api,
     'password': password,
     'password_confirm': password,
   });

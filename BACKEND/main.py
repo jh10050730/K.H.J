@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
@@ -22,9 +24,20 @@ from api.v1.endpoints.notifications import router_notifications
 from api.docs import DESCRIPTION, OPENAPI_TAGS, group_routes, install_response_docs
 
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    # 배포 때 운영 DB에 빠진 칸(예: users.gender)을 더한다. database/auto_migrate.py 참고.
+    from database.auto_migrate import run_on_startup
+    from database.connection import engine
+    run_on_startup(engine)
+    yield
+
 #--------------------------------
 #API 호출
-app = FastAPI(title="K.H.J 건조기 API", description=DESCRIPTION, openapi_tags=OPENAPI_TAGS)
+app = FastAPI(title="K.H.J 건조기 API", description=DESCRIPTION, openapi_tags=OPENAPI_TAGS,
+              lifespan=lifespan)
 
 
 #기능 api 호출 (/docs 그룹은 붙이기 전에 정한다)

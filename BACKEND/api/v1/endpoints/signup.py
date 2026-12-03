@@ -25,7 +25,7 @@ def signup(User_data: SignupData, db: Session = Depends(Create_db)):
         if not verification["success"]:
             raise HTTPException(403, "이메일 인증을 먼저 완료해 주세요.")
         db.add(Users(email=email, password_hash=password_hashing.hash(User_data.password),
-                     name=User_data.name, number=User_data.number))
+                     name=User_data.name, number=User_data.number, gender=User_data.gender))
         try:
             db.commit()
         except IntegrityError:

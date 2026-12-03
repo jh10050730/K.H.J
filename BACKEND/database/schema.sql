@@ -14,6 +14,7 @@ CREATE TABLE users (
 	number VARCHAR(4) NOT NULL,
 	failed_login_count INTEGER NOT NULL DEFAULT '0',
 	locked_until DATETIME(6),
+	gender VARCHAR(8),
 	PRIMARY KEY (user_id),
 	UNIQUE (email),
 	UNIQUE (password_hash),

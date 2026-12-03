@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jhy_flutter_app/core/api_client.dart';
 import 'package:jhy_flutter_app/core/auth_repository.dart';
+import 'package:jhy_flutter_app/core/models.dart';
 
 import '../support/fake_auth.dart';
 
@@ -125,7 +126,7 @@ void main() {
     );
   });
 
-  test('가입은 이메일·이름·학번·비밀번호를 보낸다', () async {
+  test('가입은 이메일·이름·학번·성별·비밀번호를 보낸다', () async {
     final (repo, adapter) = _make(
       (_) => jsonBody({'success': true, 'message': '가입 완료'}),
     );
@@ -133,12 +134,14 @@ void main() {
       email: 'a@dsm.hs.kr',
       name: '김',
       number: '2416',
+      gender: Gender.female,
       password: 'password1',
     );
     expect(adapter.requests.single.data, {
       'email': 'a@dsm.hs.kr',
       'name': '김',
       'number': '2416',
+      'gender': 'female',
       'password': 'password1',
       'password_confirm': 'password1',
     });

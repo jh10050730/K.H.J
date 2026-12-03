@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from pydantic import AfterValidator, Field
 
 
@@ -11,4 +11,5 @@ def nonblank(value: str) -> str:
 Name = Annotated[str, Field(min_length=1, max_length=24), AfterValidator(nonblank)]
 StudentNumber = Annotated[str, Field(pattern=r"^[0-9]{4}$")]
 Password = Annotated[str, Field(min_length=8, max_length=128)]
+Gender = Literal["male", "female"]
 DeviceID = Annotated[str, Field(min_length=1, max_length=24), AfterValidator(nonblank)]

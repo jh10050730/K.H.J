@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, model_validator
-from Schemas.fields import Name, Password, StudentNumber
+from Schemas.fields import Gender, Name, Password, StudentNumber
 
 #회원가입 스키마
 class SignupData(BaseModel):
@@ -7,6 +7,7 @@ class SignupData(BaseModel):
     name: Name
     number: StudentNumber
     email: EmailStr
+    gender: Gender
     password_confirm: str | None = None
 
     @model_validator(mode="after")

@@ -60,14 +60,23 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<UserProfile> updateProfile({String? name, String? number}) async {
-    calls.add('updateProfile:$name:$number');
+  Future<UserProfile> updateProfile({
+    String? name,
+    String? number,
+    Gender? gender,
+  }) async {
+    calls.add(
+      gender == null
+          ? 'updateProfile:$name:$number'
+          : 'updateProfile:$name:$number:${gender.api}',
+    );
     profile = UserProfile(
       userId: profile.userId,
       email: profile.email,
       name: name ?? profile.name,
       number: number ?? profile.number,
       isAdmin: profile.isAdmin,
+      gender: gender ?? profile.gender,
     );
     return profile;
   }
@@ -88,8 +97,9 @@ class FakeAuthRepository implements AuthRepository {
     required String email,
     required String name,
     required String number,
+    required Gender gender,
     required String password,
-  }) async => calls.add('signup:$email:$name:$number');
+  }) async => calls.add('signup:$email:$name:$number:${gender.api}');
 
   @override
   Future<void> forgotPassword({

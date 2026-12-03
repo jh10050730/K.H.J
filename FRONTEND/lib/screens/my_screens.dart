@@ -5,6 +5,7 @@ import '../app_theme.dart';
 import '../core/api_client.dart';
 import '../core/app_services.dart';
 import '../core/live_app_state.dart';
+import '../core/models.dart';
 import '../widgets.dart';
 import 'auth_screens.dart';
 import 'main_shell.dart';
@@ -1050,6 +1051,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   late final _name = TextEditingController(text: widget.userState?.profileName);
   bool _saving = false;
 
+  /// 고른 성별(아직 저장 전). null이면 서버 값 그대로.
+  Gender? _gender;
+
+  Gender? _savedGender(BuildContext context) =>
+      AppScope.of(context).session.user?.gender;
+
   @override
   void dispose() {
     _name.dispose();
@@ -1060,7 +1067,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   Widget build(BuildContext context) => _AccountFormPage(
     heading: const AccountHeading(
       title: '프로필 설정',
-      description: '이름과 비밀번호를 바꿀 수 있어요.',
+      description: '이름·성별과 비밀번호를 바꿀 수 있어요.',
     ),
     children: [
       AccountCard(
@@ -1100,6 +1107,16 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     controller: _name,
                     textInputAction: TextInputAction.done,
                   ),
+                  // 관리자는 모든 세탁실을 보므로 성별을 고르지 않는다.
+                  if (AppScope.of(context).session.user?.isAdmin != true) ...[
+                    const SizedBox(height: 16),
+                    GenderPicker(
+                      value: _gender ?? _savedGender(context),
+                      onChanged: _saving
+                          ? (_) {}
+                          : (value) => setState(() => _gender = value),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1152,9 +1169,16 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     final enteredName = _name.text.trim();
     final session = AppScope.of(context).session;
     final route = ModalRoute.of(context);
-    if (enteredName.isNotEmpty && enteredName != session.user?.name) {
+    final nameChanged =
+        enteredName.isNotEmpty && enteredName != session.user?.name;
+    final gender = _gender;
+    final genderChanged = gender != null && gender != session.user?.gender;
+    if (nameChanged || genderChanged) {
       setState(() => _saving = true);
-      final error = await session.updateProfile(name: enteredName);
+      final error = await session.updateProfile(
+        name: nameChanged ? enteredName : null,
+        gender: genderChanged ? gender : null,
+      );
       if (!mounted) return;
       setState(() => _saving = false);
       if (route?.isCurrent != true) return;

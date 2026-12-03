@@ -41,6 +41,8 @@ class UserProfile(Strict):
     email: str
     name: str
     number: str = Field(description="학번")
+    gender: Literal["male", "female"] | None = Field(
+        description="성별. 앱은 male이면 남자 세탁실만, female이면 여자 세탁실만 보여 준다. 성별 도입 전 가입자는 null")
     is_admin: bool
 
 

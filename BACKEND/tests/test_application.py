@@ -95,7 +95,7 @@ def test_health_info_and_empty_lists(client):
 def test_profile_updates_only_name_and_student_number(client, users):
     login(client)
     before = client.get("/api/v1/users/me").json()
-    assert set(before) == {"user_id", "name", "email", "number", "is_admin"}
+    assert set(before) == {"user_id", "name", "email", "number", "gender", "is_admin"}
     response = client.patch("/api/v1/users/me", json={"name": "새 이름", "number": "2345"})
     assert response.status_code == 200
     assert response.json()["name"] == "새 이름"

@@ -630,6 +630,8 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('signupName')), '황지후');
     await tester.pump();
+    await tester.tap(find.byKey(const Key('signupGender_male')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('signupNext')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('signupPassword')), findsOneWidget);
@@ -694,7 +696,7 @@ void main() {
       'sendSignupCode:student@school.kr',
       'sendSignupCode:student@school.kr',
       'verifySignupCode:student@school.kr:012345',
-      'signup:student@school.kr:황지후:1101',
+      'signup:student@school.kr:황지후:1101:male',
       'login:student@school.kr',
       'me',
     ]);
@@ -720,6 +722,8 @@ void main() {
     await tester.tap(find.byKey(const Key('signupNext')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('signupName')), '황지후');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('signupGender_male')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('signupNext')));
     await tester.pumpAndSettle();

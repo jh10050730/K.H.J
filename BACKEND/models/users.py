@@ -50,3 +50,7 @@ class Users(Base):
     )
 
     locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    # 성별(male·female). 앱은 남자면 남자 세탁실만, 여자면 여자 세탁실만 보여 준다.
+    # 성별을 받기 전에 가입한 계정은 비어 있다(앱에서 프로필로 정할 수 있다).
+    gender: Mapped[str | None] = mapped_column(String(8))

@@ -169,7 +169,8 @@ def verified_signup(client, fake_smtp, email, number):
     code = re.search(r"[0-9]{6}", fake_smtp[-1].get_body(("plain",)).get_content()).group()
     client.post("/api/v1/check/email_code", json={"email": email, "code": code})
     return client.post("/api/v1/users/signup",
-                       json={"email": email, "password": PASSWORD, "name": "새사용자", "number": number})
+                       json={"email": email, "password": PASSWORD, "name": "새사용자", "number": number,
+                             "gender": "female"})
 
 
 def test_signup_rejects_taken_student_number(client, users, db, fake_smtp):

@@ -23,9 +23,14 @@ class HomeScreen extends StatefulWidget {
     this.userState,
     this.focusRequest,
     this.reserveBottomNav = false,
+    this.gender,
   });
 
   final VoidCallback openDrawer;
+
+  /// 사용자 성별. 남자면 남자 세탁실 1·2만, 여자면 여자 세탁실만 보여 준다.
+  /// null(관리자, 성별을 아직 안 정한 계정)이면 세탁실을 모두 보여 준다.
+  final Gender? gender;
   final bool adminMode;
   final ValueChanged<DryerRef>? onOpenLog;
   final LiveAppState? userState;
@@ -37,13 +42,21 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _room = 0;
+  /// 실제 세탁실 번호(0·1 남자, 2 여자). 페이지 번호와 다를 수 있다.
+  late int _room = _visibleRooms.first;
   final List<bool> _secondFloors = [false, false, false];
   int? _selectedMachine;
   bool _togglingAvailability = false;
   late final PageController _roomController = PageController();
 
   static const _rooms = ['남자 세탁실 1', '남자 세탁실 2', '여자 세탁실'];
+
+  /// 화면에 보여 줄 세탁실 번호(페이지 순서).
+  List<int> get _visibleRooms => switch (widget.adminMode ? null : widget.gender) {
+    Gender.male => const [0, 1],
+    Gender.female => const [2],
+    null => const [0, 1, 2],
+  };
 
   /// 지도 배치는 사용자 화면과 같다(서버 건조기 대응표도 같은 방 번호를 쓴다).
   int _mapRoomFor(int room) => room;
@@ -68,6 +81,12 @@ class _HomeScreenState extends State<HomeScreen> {
       widget.focusRequest?.addListener(_onFocusRequested);
       _onFocusRequested();
     }
+    if (oldWidget.gender != widget.gender && !_visibleRooms.contains(_room)) {
+      // 프로필에서 성별을 바꾸면 그 성별의 첫 세탁실로 간다.
+      _room = _visibleRooms.first;
+      _selectedMachine = null;
+      if (_roomController.hasClients) _roomController.jumpToPage(0);
+    }
   }
 
   void _onUserStateChanged() {
@@ -84,12 +103,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _selectRoom(int room) {
     if (room == _room) return;
+    final page = _visibleRooms.indexOf(room);
+    if (page < 0) return;
     if (MediaQuery.disableAnimationsOf(context)) {
-      _roomController.jumpToPage(room);
+      _roomController.jumpToPage(page);
       return;
     }
     _roomController.animateToPage(
-      room,
+      page,
       duration: jhyMotion(context, 220),
       curve: Curves.easeOutCubic,
     );
@@ -104,12 +125,12 @@ class _HomeScreenState extends State<HomeScreen> {
       final dryer = request?.value;
       if (request == null || dryer == null) return;
       request.value = null;
-      if (dryer.room < 0 || dryer.room >= _rooms.length || dryer.number < 1) {
-        return;
-      }
+      final page = _visibleRooms.indexOf(dryer.room);
+      // 다른 성별 세탁실의 건조기(예: 성별을 바꾸기 전 즐겨찾기)는 열지 않는다.
+      if (page < 0 || dryer.number < 1) return;
 
       // 진행 중인 페이지 이동을 끝낸 후 상세 시트의 대상을 지정한다.
-      _roomController.jumpToPage(dryer.room);
+      _roomController.jumpToPage(page);
       setState(() {
         _room = dryer.room;
         _secondFloors[dryer.room] = _LaundryMap.isSecondFloor(
@@ -122,7 +143,8 @@ class _HomeScreenState extends State<HomeScreen> {
     binding.ensureVisualUpdate();
   }
 
-  void _onRoomChanged(int room) {
+  void _onRoomChanged(int page) {
+    final room = _visibleRooms[page];
     if (_room == room) return;
     setState(() {
       _room = room;
@@ -243,10 +265,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 360,
                     height: 26,
                     child: Row(
-                      children: List.generate(
-                        _rooms.length,
-                        (index) => SizedBox(
-                          width: 120,
+                      children: [
+                        for (final index in _visibleRooms)
+                        SizedBox(
+                          width: 360 / _visibleRooms.length,
                           child: InkWell(
                             key: Key('roomTab$index'),
                             overlayColor: const WidgetStatePropertyAll(
@@ -281,7 +303,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                   Positioned(
@@ -292,9 +314,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: PageView.builder(
                       key: const Key('roomPager'),
                       controller: _roomController,
-                      itemCount: _rooms.length,
+                      itemCount: _visibleRooms.length,
                       onPageChanged: _onRoomChanged,
-                      itemBuilder: (context, room) {
+                      itemBuilder: (context, page) {
+                        final room = _visibleRooms[page];
                         final mapRoom = _mapRoomFor(room);
                         return _LaundryMap(
                           room: mapRoom,

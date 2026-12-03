@@ -135,10 +135,18 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String?> updateProfile({String? name, String? number}) async {
+  Future<String?> updateProfile({
+    String? name,
+    String? number,
+    Gender? gender,
+  }) async {
     final previousUser = user;
     try {
-      final profile = await auth.updateProfile(name: name, number: number);
+      final profile = await auth.updateProfile(
+        name: name,
+        number: number,
+        gender: gender,
+      );
       if (_loggingOut || !identical(user, previousUser)) return null;
       user = profile;
       state.setProfile(name: profile.name, email: profile.email);

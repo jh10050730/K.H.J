@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../app_theme.dart';
 import '../core/app_services.dart';
 import '../core/live_app_state.dart';
+import '../core/session.dart';
 import '../widgets.dart';
 import 'home_screen.dart';
 import 'my_screens.dart';
@@ -26,6 +27,7 @@ class _MainShellState extends State<MainShell> {
   int _previousTab = _homeIndex;
   final _dryerFocusRequest = ValueNotifier<DryerRef?>(null);
   LiveAppState? _state;
+  Session? _session;
 
   /// 서버 상태·구독·알림함을 담은 앱 상태.
   LiveAppState get _mockState => _state!;
@@ -39,6 +41,8 @@ class _MainShellState extends State<MainShell> {
     super.didChangeDependencies();
     if (_state != null) return;
     _state = AppScope.of(context).state..addListener(_onStateChanged);
+    // 프로필에서 성별을 바꾸면 보이는 세탁실이 바뀌어야 한다.
+    _session = AppScope.of(context).session..addListener(_onStateChanged);
     // 화면이 열려 있는 동안 서버 상태를 계속 조회한다.
     _state!.startPolling();
   }
@@ -46,6 +50,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void dispose() {
     _state?.removeListener(_onStateChanged);
+    _session?.removeListener(_onStateChanged);
     _state?.stopPolling();
     _dryerFocusRequest.dispose();
     super.dispose();
@@ -80,6 +85,7 @@ class _MainShellState extends State<MainShell> {
         userState: _mockState,
         focusRequest: _dryerFocusRequest,
         reserveBottomNav: true,
+        gender: _session?.user?.gender,
       ),
       MyScreen(
         openDrawer: _openSettings,

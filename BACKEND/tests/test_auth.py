@@ -37,7 +37,7 @@ def test_login_completes_within_documented_budget(client, users):
 
 
 def test_signup_verification_and_uuid(client, db, fake_smtp):
-    data = {"email": "new@example.com", "password": PASSWORD, "name": "새사용자", "number": "1234"}
+    data = {"email": "new@example.com", "password": PASSWORD, "name": "새사용자", "number": "1234", "gender": "male"}
     assert client.post("/api/v1/users/signup", json=data).status_code == 403
     assert client.post("/api/v1/signup/email", json={"email": data["email"]}).json() == {
         "success": True, "message": "메일 발송 성공"}
@@ -59,7 +59,7 @@ def test_signup_can_retry_after_failed_database_commit(client, db, fake_smtp, mo
     assert client.post("/api/v1/signup/email", json={"email": email}).status_code == 200
     verification = client.post("/api/v1/check/email_code", json={"email": email, "code": code_from(fake_smtp)})
     assert verification.json()["success"]
-    data = {"email": email, "password": PASSWORD, "name": "재시도", "number": "1234"}
+    data = {"email": email, "password": PASSWORD, "name": "재시도", "number": "1234", "gender": "male"}
 
     def fail_commit():
         raise OperationalError(None, None, RuntimeError("temporary database failure"))
