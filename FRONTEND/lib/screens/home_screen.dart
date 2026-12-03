@@ -995,6 +995,11 @@ class _MachineDetail extends StatelessWidget {
     _ => context.jhy.muted,
   };
 
+  static Color _progressTrack(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? Colors.white
+      : const Color(0xFFE3E3E8);
+
   Color _stateColor(BuildContext context) => switch (state) {
     _MachineState.available => context.jhy.greenText,
     _MachineState.using => context.jhy.cyanText,
@@ -1230,10 +1235,11 @@ class _MachineDetail extends StatelessWidget {
                                 builder: (context, tint, _) => DecoratedBox(
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
+                                      // 라이트 모드의 흰 시트 위에서도 바가 보이게 연회색 바탕을 쓴다.
                                       colors: [
                                         tint!,
-                                        Colors.white,
-                                        Colors.white,
+                                        _progressTrack(context),
+                                        _progressTrack(context),
                                       ],
                                       stops: [0, fill, 1],
                                     ),

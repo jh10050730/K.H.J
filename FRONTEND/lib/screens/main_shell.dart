@@ -245,10 +245,13 @@ class JhyFloatingNav extends StatelessWidget {
   final double bottom;
   final Widget child;
 
+  // 흐림 영역을 화면 폭 전체로 깐다. 메뉴 폭만큼만 깔면 밝은 시트 위에서
+  // 네모난 경계가 보인다.
   @override
   Widget build(BuildContext context) => Stack(
     alignment: Alignment.bottomCenter,
     children: [
+      const SizedBox(width: double.infinity),
       Positioned.fill(
         child: IgnorePointer(
           child: DecoratedBox(
