@@ -1649,8 +1649,10 @@ class _AdminMachineDetail extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // 서버 last_updated_at은 작동 상태(사용 중·대기)가 바뀐 시각이다.
+                    // 이용 불가 설정·해제로는 바뀌지 않으므로 '작동 변경'이라고 쓴다.
                     Text(
-                      '마지막 상태 변경 : ${status?.lastUpdatedAt == null ? '-' : kstLabel(status!.lastUpdatedAt!)}',
+                      '마지막 작동 변경 : ${status?.lastUpdatedAt == null ? '-' : kstLabel(status!.lastUpdatedAt!)}',
                     ),
                     const SizedBox(height: 10),
                     Text('알림 신청 중인 인원 : ${status?.subscriberCount ?? 0}명'),

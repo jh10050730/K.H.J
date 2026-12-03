@@ -296,7 +296,7 @@ class _LoginField extends StatelessWidget {
           fontWeight: FontWeight.w500,
         ),
         decoration: InputDecoration(
-          hintText: 'Text',
+          hintText: '$label${_objectParticle(label)} 입력해 주세요',
           hintStyle: TextStyle(
             color: context.jhy.authLabel,
             fontSize: 18,
@@ -850,7 +850,7 @@ class _SignupSelectField extends StatelessWidget {
             width: 24,
             height: 24,
           ),
-          hint: const Text('Text'),
+          hint: const Text('선택해 주세요'),
           dropdownColor: context.jhy.raised,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
           decoration: _signupInputDecoration(context),
@@ -1253,7 +1253,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     child: _SignupTextField(
                       fieldKey: const Key('findGrade'),
                       label: '학년',
-                      hint: 'Text',
+                      hint: '예: 2',
                       controller: _grade,
                       keyboardType: TextInputType.number,
                     ),
@@ -1263,7 +1263,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     child: _SignupTextField(
                       fieldKey: const Key('findClassroom'),
                       label: '반',
-                      hint: 'Text',
+                      hint: '예: 4',
                       controller: _classroom,
                       keyboardType: TextInputType.number,
                     ),
@@ -1273,7 +1273,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     child: _SignupTextField(
                       fieldKey: const Key('findNumber'),
                       label: '번호',
-                      hint: 'Text',
+                      hint: '예: 16',
                       controller: _number,
                       keyboardType: TextInputType.number,
                     ),
@@ -1308,7 +1308,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     child: _SignupTextField(
                       fieldKey: const Key('findCode'),
                       label: '인증번호 확인',
-                      hint: 'Text',
+                      hint: '메일로 받은 인증번호',
                       controller: _code,
                       keyboardType: TextInputType.number,
                     ),
@@ -1443,7 +1443,7 @@ class _PasswordChangeScreenState extends State<PasswordChangeScreen> {
             key: const ValueKey(0),
             fieldKey: const Key('currentPassword'),
             label: '비밀번호',
-            hint: 'Text',
+            hint: '지금 쓰는 비밀번호',
             controller: _current,
             obscure: true,
             errorText: _error,
@@ -1454,7 +1454,7 @@ class _PasswordChangeScreenState extends State<PasswordChangeScreen> {
               _SignupTextField(
                 fieldKey: const Key('newPassword'),
                 label: '새로운 비밀번호',
-                hint: 'Text',
+                hint: '새 비밀번호를 입력해 주세요',
                 controller: _password,
                 obscure: true,
                 errorText: _passwordMessages(
@@ -1466,7 +1466,7 @@ class _PasswordChangeScreenState extends State<PasswordChangeScreen> {
               _SignupTextField(
                 fieldKey: const Key('newPasswordConfirm'),
                 label: '비밀번호 확인',
-                hint: 'Text',
+                hint: '새 비밀번호를 한 번 더 입력해 주세요',
                 controller: _confirm,
                 obscure: true,
                 errorText: _passwordMessages(
@@ -1775,4 +1775,12 @@ class _AccountNotFoundSheet extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// 받침이 있으면 '을', 없으면 '를'(예: 이메일을, 비밀번호를).
+String _objectParticle(String word) {
+  if (word.isEmpty) return '을';
+  final code = word.codeUnitAt(word.length - 1);
+  if (code < 0xAC00 || code > 0xD7A3) return '을';
+  return (code - 0xAC00) % 28 == 0 ? '를' : '을';
 }
