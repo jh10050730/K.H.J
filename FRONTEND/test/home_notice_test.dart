@@ -33,8 +33,12 @@ void main() {
     expect(find.byKey(const Key('homeNoticeBanner')), findsOneWidget);
     expect(find.text('세탁실 점검 안내'), findsOneWidget);
     expect(find.text('일반 공지'), findsNothing);
-    // 안내 문구는 그대로 두고 공지 띠는 그 아래 줄에 따로 둔다.
+    // 안내 문구는 그대로 두고, 공지 띠는 '건조기 현황' 제목 위에 둔다.
     expect(find.byKey(const Key('homeSubtitle')), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const Key('homeNoticeBanner'))).bottom,
+      lessThan(tester.getRect(find.text('건조기 현황')).top),
+    );
 
     await tester.tap(find.byKey(const Key('homeNoticeBanner')));
     await tester.pumpAndSettle();

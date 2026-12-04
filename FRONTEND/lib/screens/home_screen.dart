@@ -208,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final contentBottom = scale > 0
             ? (constraints.maxHeight - navClearance) / scale
             : designHeight;
-        // 공지 띠가 있으면 그 줄을 따로 두고 아래 내용을 내린다(아래 공간은 넉넉하다).
+        // 공지 띠가 있으면 맨 위에 두고 제목부터 아래 내용을 내린다(아래 공간은 넉넉하다).
         final notices = _homeNotices;
         final shift = notices.isEmpty ? 0.0 : 46.0;
         final sheetTop = widget.adminMode
@@ -224,10 +224,19 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Stack(
                 children: [
                   ScreenHeader(openDrawer: widget.openDrawer),
-                  const Positioned(
+                  // 공지 띠는 맨 위(제목 위)에 두어 '건조기 현황' 흐름을 끊지 않는다.
+                  if (notices.isNotEmpty)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      top: 56,
+                      height: 38,
+                      child: _HomeNoticeBanner(notices: notices),
+                    ),
+                  Positioned(
                     left: 16,
-                    top: 58,
-                    child: Text(
+                    top: 58 + shift,
+                    child: const Text(
                       '건조기 현황',
                       style: TextStyle(
                         fontSize: 24,
@@ -237,18 +246,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-                  if (notices.isNotEmpty)
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      top: 116,
-                      height: 38,
-                      child: _HomeNoticeBanner(notices: notices),
-                    ),
                   Positioned(
                     left: 17,
                     right: 17,
-                    top: 91,
+                    top: 91 + shift,
                     child: Text(
                       widget.userState?.loadError ??
                           (widget.userState?.loading ?? false
