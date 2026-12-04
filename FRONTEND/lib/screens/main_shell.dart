@@ -295,11 +295,19 @@ class JhyTabPages extends StatefulWidget {
 class _JhyTabPagesState extends State<JhyTabPages>
     with SingleTickerProviderStateMixin {
   final _visited = <int>{};
-  late final _entry = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 220),
-    value: 1,
-  );
+
+  /// 바뀌기 전 탭. 새 탭이 나타나는 동안 함께 흐려지며 사라진다.
+  int? _previous;
+  late final _entry =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 240),
+        value: 1,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && _previous != null) {
+          setState(() => _previous = null);
+        }
+      });
   late final _curve = _entry.drive(CurveTween(curve: Curves.easeOutCubic));
 
   @override
@@ -307,8 +315,10 @@ class _JhyTabPagesState extends State<JhyTabPages>
     super.didUpdateWidget(oldWidget);
     if (widget.index != oldWidget.index) {
       if (MediaQuery.disableAnimationsOf(context)) {
+        _previous = null;
         _entry.value = 1;
       } else {
+        _previous = oldWidget.index;
         _entry.forward(from: 0);
       }
     }
@@ -329,29 +339,41 @@ class _JhyTabPagesState extends State<JhyTabPages>
   @override
   Widget build(BuildContext context) {
     _visited.add(widget.index);
-    return IndexedStack(
-      sizing: StackFit.expand,
-      index: widget.index,
-      children: [
-        for (var i = 0; i < widget.pages.length; i++)
-          if (_visited.contains(i))
-            AnimatedBuilder(
-              animation: i == widget.index ? _curve : kAlwaysCompleteAnimation,
-              child: widget.pages[i],
-              builder: (context, child) {
-                final value = i == widget.index ? _curve.value : 1.0;
-                return Opacity(
-                  opacity: value,
+    return AnimatedBuilder(
+      animation: _curve,
+      builder: (context, _) {
+        final t = _curve.value;
+        Widget page(int i) {
+          final current = i == widget.index;
+          final leaving = i == _previous;
+          final opacity = current ? t : (leaving ? 1 - t : 0.0);
+          return Offstage(
+            key: ValueKey(i),
+            offstage: !current && !leaving,
+            child: TickerMode(
+              enabled: current,
+              child: IgnorePointer(
+                ignoring: !current,
+                child: Opacity(
+                  opacity: opacity,
                   child: Transform.translate(
-                    offset: Offset(0, 10 * (1 - value)),
-                    child: child,
+                    offset: Offset(0, current ? 6 * (1 - t) : 0),
+                    child: widget.pages[i],
                   ),
-                );
-              },
-            )
-          else
-            const SizedBox.shrink(),
-      ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            for (var i = 0; i < widget.pages.length; i++)
+              if (_visited.contains(i)) page(i) else const SizedBox.shrink(),
+          ],
+        );
+      },
     );
   }
 }

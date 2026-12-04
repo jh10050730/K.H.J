@@ -488,7 +488,7 @@ class AdminNoticeScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Flexible(
                       child: _AdminTab(
-                        label: '문의 사항',
+                        label: '문의사항',
                         selected: tab == 1,
                         onTap: () => onTabChanged(1),
                       ),
@@ -622,6 +622,8 @@ class _AdminTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
+    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+    splashFactory: NoSplash.splashFactory,
     child: _AdminTabStatic(label: label, selected: selected),
   );
 }
@@ -833,7 +835,7 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
   }
 
   Future<void> _openInquiries() async {
-    if (await confirmLeave(question: '문의 사항으로 이동할까요?')) {
+    if (await confirmLeave(question: '문의사항으로 이동할까요?')) {
       widget.onOpenInquiries();
     }
   }
@@ -915,7 +917,7 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
                       const SizedBox(width: 12),
                       Flexible(
                         child: _AdminTab(
-                          label: '문의 사항',
+                          label: '문의사항',
                           selected: false,
                           onTap: _openInquiries,
                         ),
@@ -1031,7 +1033,9 @@ class _AdminTabStatic extends StatelessWidget {
   final bool selected;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: const Duration(milliseconds: 220),
+    curve: Curves.easeOutCubic,
     constraints: const BoxConstraints(maxWidth: 120, minHeight: 46),
     alignment: Alignment.topCenter,
     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -1046,15 +1050,16 @@ class _AdminTabStatic extends StatelessWidget {
     // 큰 글자 설정에서도 줄바꿈 없이 칸 안에 들어가게 줄인다.
     child: FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(
-        label,
-        maxLines: 1,
+      child: AnimatedDefaultTextStyle(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
         style: TextStyle(
           color: selected ? context.jhy.emphasis : context.jhy.adminTabMuted,
           fontSize: 24,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           letterSpacing: -.8,
         ),
+        child: Text(label, maxLines: 1),
       ),
     ),
   );
@@ -1129,7 +1134,7 @@ class AdminInquiryDetailScreen extends StatelessWidget {
             ),
             icon: const Icon(Icons.chevron_left, size: 31),
             label: const Text(
-              '문의 사항',
+              '문의사항',
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
             ),
           ),

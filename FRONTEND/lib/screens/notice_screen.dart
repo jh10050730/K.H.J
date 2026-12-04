@@ -96,24 +96,29 @@ class _TopTab extends StatelessWidget {
             left: 0,
             right: 0,
             top: 4,
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
               style: TextStyle(
                 color: selected ? context.jhy.emphasis : context.jhy.tabMuted,
                 fontSize: 24,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
+              child: Text(label, textAlign: TextAlign.center),
             ),
           ),
-          if (selected)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 2,
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 2,
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              opacity: selected ? 1 : 0,
               child: ColoredBox(color: context.jhy.emphasis),
             ),
+          ),
         ],
       ),
     ),

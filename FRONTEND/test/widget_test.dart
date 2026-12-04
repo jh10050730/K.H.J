@@ -589,7 +589,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(app.repo.inquiries.single['title'], '건조기 문의');
       expect(app.repo.inquiries.single['content'], 'M-3 상태를 확인해주세요.');
-      expect(find.text('문의 사항이 등록됐어요.'), findsOneWidget);
+      expect(find.text('문의사항이 등록됐어요.'), findsOneWidget);
       await closeApp(tester, app);
     });
 

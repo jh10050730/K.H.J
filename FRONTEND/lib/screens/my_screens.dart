@@ -1027,7 +1027,7 @@ class _InquiryScreenState extends State<InquiryScreen> {
         content: _body.text.trim(),
       );
       if (!mounted || route?.isCurrent != true) return;
-      showJhySnackBar(context, const SnackBar(content: Text('문의 사항이 등록됐어요.')));
+      showJhySnackBar(context, const SnackBar(content: Text('문의사항이 등록됐어요.')));
       Navigator.of(context).pop();
     } on ApiException catch (error) {
       if (!mounted || route?.isCurrent != true) return;

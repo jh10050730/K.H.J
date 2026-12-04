@@ -85,7 +85,7 @@ void main() {
     final admin = FakeAdminRepository()..inquiryList = [inquiry('i1')];
     final app = await openAdmin(tester, admin: admin);
     await openNoticeTab(tester);
-    await tester.tap(find.text('문의 사항'));
+    await tester.tap(find.text('문의사항'));
     await tester.pumpAndSettle();
     expect(find.text('건조기가 고장 났어요'), findsOneWidget);
     final thumbs = find.byWidgetPredicate(
