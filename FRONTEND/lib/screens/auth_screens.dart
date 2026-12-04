@@ -893,14 +893,27 @@ class _SignupSelectField extends StatelessWidget {
             width: 24,
             height: 24,
           ),
-          hint: const Text('선택해 주세요'),
+          hint: Text(
+            '선택해 주세요',
+            style: TextStyle(color: context.jhy.authHint),
+          ),
           dropdownColor: context.jhy.raised,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
+          // 글자색을 정하지 않으면 라이트 모드에서 흰 글자가 되어 보이지 않는다.
+          style: TextStyle(
+            color: context.jhy.text,
+            fontSize: 18,
+            fontWeight: FontWeight.w500,
+          ),
           decoration: _signupInputDecoration(context),
           items: options
               .map(
-                (option) =>
-                    DropdownMenuItem(value: option, child: Text(option)),
+                (option) => DropdownMenuItem(
+                  value: option,
+                  child: Text(
+                    option,
+                    style: TextStyle(color: context.jhy.text),
+                  ),
+                ),
               )
               .toList(),
           onChanged: onChanged,
