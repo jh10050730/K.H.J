@@ -35,7 +35,7 @@ class LoginStart {
 abstract class AuthRepository {
   /// 로그인. 관리자는 세션 대신 [LoginStart.codeRequired]를 돌려준다.
   /// [codeEmailIndex]를 주면 그 순번의 이메일로 인증번호를 보낸다.
-  /// [remember]면 자동 로그인(서버 세션 30일).
+  /// [remember]면 자동 로그인(서버 세션 90일).
   Future<LoginStart> login(
     String email,
     String password, {

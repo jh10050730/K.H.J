@@ -47,7 +47,7 @@ def delete_session(session_id: str, db: Session) -> None:
         db.commit()
 
 
-REMEMBER_SECONDS = 30 * 86400  # 자동 로그인을 켜면 30일 동안 로그인이 유지된다.
+REMEMBER_SECONDS = 90 * 86400  # 자동 로그인을 켜면 90일 동안 로그인이 유지된다.
 
 
 def create_session(user: Users, response: Response, db: Session, purpose: str = "login",

@@ -5,7 +5,7 @@ import 'package:jhy_flutter_app/main.dart';
 import 'support/fake_auth.dart';
 import 'support/test_app.dart';
 
-/// 자동 로그인: 체크하면 서버에 30일 로그인을 요청하고, 끄면 다음 실행 때 로그인 화면부터 나온다.
+/// 자동 로그인: 체크하면 서버에 90일 로그인을 요청하고, 끄면 다음 실행 때 로그인 화면부터 나온다.
 void main() {
   Future<void> logIn(WidgetTester tester, {required bool check}) async {
     await tester.enterText(find.byKey(const Key('loginId')), 'kim@dsm.hs.kr');

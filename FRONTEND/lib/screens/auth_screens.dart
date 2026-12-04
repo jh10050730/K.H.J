@@ -2109,7 +2109,7 @@ class _LoginCodeDialogState extends State<_LoginCodeDialog> {
   }
 }
 
-/// 로그인 화면의 '자동 로그인' 체크박스. 켜면 앱을 다시 켜도 30일 동안 로그인이 유지된다.
+/// 로그인 화면의 '자동 로그인' 체크박스. 켜면 앱을 다시 켜도 90일 동안 로그인이 유지된다.
 class _AutoLoginCheck extends StatelessWidget {
   const _AutoLoginCheck({required this.value, required this.onChanged});
 
