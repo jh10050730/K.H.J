@@ -7,7 +7,7 @@ import 'support/fake_auth.dart';
 import 'support/fake_repository.dart';
 import 'support/test_app.dart';
 
-/// 홈 위쪽 공지 띠: 관리자가 '홈 화면에 공지로 띄우기'를 켠 공지만 보인다.
+/// 홈 위쪽 공지 띠: 고정 공지가 있으면 그것, 없으면 가장 최근 공지가 보인다.
 void main() {
   Notice notice(String id, String title, {bool pinned = false}) => Notice(
     id: id,
@@ -55,14 +55,26 @@ void main() {
     await closeApp(tester, app);
   });
 
-  testWidgets('고정 공지가 없으면 예전처럼 안내 문구를 보여 준다', (tester) async {
-    final app = await openApp(tester, repo: repoWith([notice('n1', '일반 공지')]));
+  testWidgets('고정 공지가 없으면 가장 최근 공지 하나가 보인다', (tester) async {
+    final app = await openApp(
+      tester,
+      repo: repoWith([notice('n2', '최근 공지'), notice('n1', '예전 공지')]),
+    );
+    expect(find.byKey(const Key('homeNoticeBanner')), findsOneWidget);
+    expect(find.text('최근 공지'), findsOneWidget);
+    expect(find.text('예전 공지'), findsNothing);
+    expect(find.textContaining('외 '), findsNothing);
+    await closeApp(tester, app);
+  });
+
+  testWidgets('공지가 하나도 없으면 예전처럼 안내 문구를 보여 준다', (tester) async {
+    final app = await openApp(tester, repo: repoWith([]));
     expect(find.byKey(const Key('homeNoticeBanner')), findsNothing);
     expect(find.byKey(const Key('homeSubtitle')), findsOneWidget);
     await closeApp(tester, app);
   });
 
-  testWidgets('관리자는 글을 쓸 때 홈에 띄울지 고를 수 있다', (tester) async {
+  testWidgets('관리자는 글을 쓸 때 홈에 계속 고정할지 고를 수 있다', (tester) async {
     final admin = FakeAdminRepository();
     final app = await openApp(
       tester,
@@ -80,11 +92,11 @@ void main() {
     await tester.tap(find.byKey(const Key('adminSubmitNotice')));
     await tester.pumpAndSettle();
     expect(admin.calls, contains('createNotice:점검:내일 점검:true'));
-    expect(find.text('공지를 게시하고 홈 화면에 띄웠어요.'), findsOneWidget);
+    expect(find.text('공지를 게시하고 홈 화면에 고정했어요.'), findsOneWidget);
     await closeApp(tester, app);
   });
 
-  testWidgets('관리자는 이미 쓴 공지를 홈에 띄우거나 내릴 수 있다', (tester) async {
+  testWidgets('관리자는 이미 쓴 공지를 홈에 고정하거나 풀 수 있다', (tester) async {
     final admin = FakeAdminRepository()..noticeList = [notice('n1', '안내')];
     final app = await openApp(
       tester,
@@ -95,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('안내'));
     await tester.pumpAndSettle();
-    expect(find.text('홈에 공지로 띄우기'), findsOneWidget);
+    expect(find.text('홈에 고정하기'), findsOneWidget);
     await tester.tap(find.byKey(const Key('adminTogglePin')));
     await tester.pumpAndSettle();
     expect(admin.calls, contains('setNoticePinned:n1:true'));
@@ -103,7 +115,7 @@ void main() {
 
     await tester.tap(find.text('안내'));
     await tester.pumpAndSettle();
-    expect(find.text('홈에서 내리기'), findsOneWidget);
+    expect(find.text('홈 고정 풀기'), findsOneWidget);
     await tester.tap(find.byKey(const Key('adminTogglePin')));
     await tester.pumpAndSettle();
     expect(admin.calls, contains('setNoticePinned:n1:false'));

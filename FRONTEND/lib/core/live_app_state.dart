@@ -260,16 +260,24 @@ class LiveAppState extends ChangeNotifier {
     ]);
   }
 
-  /// 홈 화면 위쪽에 띄우는 고정 공지(관리자가 '홈에 공지로 표시'를 켠 것).
+  /// 홈 화면 위쪽에 띄우는 공지. 관리자가 홈에 고정한 공지가 있으면 그것들,
+  /// 없으면 가장 최근 공지 하나.
   List<Notice> homeNotices = const [];
   DateTime? _homeNoticesAt;
 
   Future<void> loadHomeNotices() async {
     _homeNoticesAt = _now();
     try {
-      final list = await repo.notices(pinnedOnly: true);
+      // 서버는 고정 공지를 먼저, 그다음 최신순으로 준다.
+      final list = await repo.notices();
       if (_disposed) return;
-      homeNotices = list;
+      final pinned = [
+        for (final n in list)
+          if (n.pinned) n,
+      ];
+      homeNotices = pinned.isNotEmpty
+          ? pinned.take(5).toList()
+          : list.take(1).toList();
       _notify();
     } on ApiException catch (error) {
       // 공지는 보조 정보라 실패해도 홈은 그대로 쓴다(다음 주기에 다시 받는다).
@@ -380,7 +388,8 @@ class LiveAppState extends ChangeNotifier {
     for (var i = 0; i < inbox.length; i++) {
       final n = inbox[i];
       if (!n.isReceived || n.read) continue;
-      if (notification != null && (id == null ? n != notification : n.id != id)) {
+      if (notification != null &&
+          (id == null ? n != notification : n.id != id)) {
         continue;
       }
       final updated = n._asRead();
@@ -418,9 +427,7 @@ class LiveAppState extends ChangeNotifier {
       if (generation != _userGeneration) return;
       favorites
         ..clear()
-        ..addAll([
-          for (final d in list) ?_dryerFor(d.deviceId),
-        ]);
+        ..addAll([for (final d in list) ?_dryerFor(d.deviceId)]);
       _notify();
     } on ApiException catch (error) {
       if (generation != _userGeneration) return;
@@ -446,7 +453,9 @@ class LiveAppState extends ChangeNotifier {
     }
     _lastState
       ..clear()
-      ..addEntries([for (final d in devices.values) MapEntry(d.deviceId, d.state)]);
+      ..addEntries([
+        for (final d in devices.values) MapEntry(d.deviceId, d.state),
+      ]);
     _saveSubscribed();
   }
 
@@ -602,9 +611,9 @@ class LiveAppState extends ChangeNotifier {
       (n) => id != null
           ? n.id == id
           : dryer != null &&
-              n.dryer == dryer &&
-              n.isReceived &&
-              now.difference(n.receivedAt).abs() < _notificationMatchWindow,
+                n.dryer == dryer &&
+                n.isReceived &&
+                now.difference(n.receivedAt).abs() < _notificationMatchWindow,
     );
     if (duplicate || !completeNotifications) {
       alerts.remove(dryer);
@@ -691,10 +700,17 @@ class LiveAppState extends ChangeNotifier {
     _notify();
   }
 
-  void setCompleteNotifications(bool value) => _setBool('completeNotifications', value, (v) => completeNotifications = v);
-  void setNotificationSound(bool value) => _setBool('notificationSound', value, (v) => notificationSound = v);
-  void setVibration(bool value) => _setBool('vibration', value, (v) => vibration = v);
-  void setQuietHours(bool value) => _setBool('quietHours', value, (v) => quietHours = v);
+  void setCompleteNotifications(bool value) => _setBool(
+    'completeNotifications',
+    value,
+    (v) => completeNotifications = v,
+  );
+  void setNotificationSound(bool value) =>
+      _setBool('notificationSound', value, (v) => notificationSound = v);
+  void setVibration(bool value) =>
+      _setBool('vibration', value, (v) => vibration = v);
+  void setQuietHours(bool value) =>
+      _setBool('quietHours', value, (v) => quietHours = v);
 
   Future<void> setThemeMode(ThemeMode value) async {
     if (_themeMode == value) return;

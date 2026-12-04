@@ -126,7 +126,7 @@ class _AdminShellState extends State<AdminShell> {
       _noticeTab = 0;
       _overlay = null;
     });
-    _toast(pinned ? '공지를 게시하고 홈 화면에 띄웠어요.' : '공지를 게시했어요.');
+    _toast(pinned ? '공지를 게시하고 홈 화면에 고정했어요.' : '공지를 게시했어요.');
     unawaited(_reload());
     unawaited(_services!.state.loadHomeNotices());
     return null;
@@ -141,7 +141,7 @@ class _AdminShellState extends State<AdminShell> {
       _toast(error.message);
       return;
     }
-    _toast(pinned ? '홈 화면에 공지로 띄웠어요.' : '홈 화면에서 내렸어요.');
+    _toast(pinned ? '홈 화면에 고정했어요. 새 공지보다 먼저 보여요.' : '홈 고정을 풀었어요.');
     unawaited(_reload());
     unawaited(_services!.state.loadHomeNotices());
   }
@@ -703,7 +703,7 @@ class _AdminNoticeRow extends StatelessWidget {
                         onTogglePin!();
                       },
                       child: Text(
-                        notice.pinned ? '홈에서 내리기' : '홈에 공지로 띄우기',
+                        notice.pinned ? '홈 고정 풀기' : '홈에 고정하기',
                       ),
                     ),
                   TextButton(
@@ -838,7 +838,7 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
   final _title = TextEditingController();
   final _body = TextEditingController();
 
-  /// 홈 화면 위쪽에 공지로 띄울지.
+  /// 새 공지가 올라와도 홈 화면에 계속 보이게 고정할지.
   bool _pinned = false;
   bool _busy = false;
 
@@ -1798,7 +1798,7 @@ Future<void> _showAdminErrorDialog(
   ),
 );
 
-/// 공지 작성 화면의 '홈 화면에 공지로 띄우기' 체크.
+/// 공지 작성 화면의 '홈 화면에 계속 고정' 체크(체크하지 않아도 최신 공지는 홈에 보인다).
 class _PinCheck extends StatelessWidget {
   const _PinCheck({required this.value, required this.onChanged});
 
@@ -1808,7 +1808,7 @@ class _PinCheck extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     checked: value,
-    label: '홈 화면에 공지로 띄우기',
+    label: '홈 화면에 계속 고정',
     excludeSemantics: true,
     child: InkWell(
       key: const Key('adminNoticePinned'),
@@ -1837,7 +1837,7 @@ class _PinCheck extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '홈 화면에 공지로 띄우기',
+                '홈 화면에 계속 고정',
                 style: TextStyle(
                   color: value ? context.jhy.text : context.jhy.secondaryText,
                   fontSize: 14,

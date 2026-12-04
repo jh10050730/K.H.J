@@ -165,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
     };
   }
 
-  /// 홈 위쪽에 띄울 고정 공지. 불러오는 중이거나 오류가 있으면 그 안내를 먼저 보여 준다.
+  /// 홈 위쪽에 띄울 공지. 불러오는 중이거나 오류가 있으면 그 안내를 먼저 보여 준다.
   List<Notice> get _homeNotices {
     final state = widget.userState;
     if (state == null || state.loading || state.loadError != null) {
@@ -1784,8 +1784,8 @@ class _AdminMachineDetail extends StatelessWidget {
   }
 }
 
-/// 홈 위쪽의 공지 띠. 관리자가 '홈 화면에 공지로 띄우기'를 켠 공지를 보여 주고,
-/// 누르면 내용을 연다(여러 개면 모두).
+/// 홈 위쪽의 공지 띠. 가장 최근 공지(관리자가 홈에 고정한 공지가 있으면 그것)를
+/// 보여 주고, 누르면 내용을 연다(여러 개면 모두).
 class _HomeNoticeBanner extends StatelessWidget {
   const _HomeNoticeBanner({required this.notices});
 
