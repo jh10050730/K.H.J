@@ -127,3 +127,34 @@ def test_manage_script_issues_key(tmp_path):
     assert first_key != second_key and len(second_key) >= 40
     assert manage("rotate-key", "missing").returncode != 0
     assert manage("add-device", "dryer-09", "중복").returncode != 0
+
+
+def test_manage_script_creates_an_account_that_can_log_in(tmp_path, client):
+    """scripts/manage.py add-user: 메일 인증 없이 첫 관리자 계정을 만든다(비밀번호는 argon2로 저장)."""
+    from pwdlib import PasswordHash
+    from sqlalchemy import create_engine, select
+    from models.users import Users
+
+    root = Path(__file__).resolve().parents[1]
+    url = "sqlite:///" + (tmp_path / "users.db").as_posix()
+    setup = ("import sys; sys.path.insert(0, sys.argv[1]); import models; from sqlalchemy import create_engine; "
+             "from database.base import Base; Base.metadata.create_all(create_engine(sys.argv[2]))")
+    env = {"DATABASE_URL": url, "JHY_ENV_FILE": str(tmp_path / "none.env"), "SYSTEMROOT": "C:\\Windows",
+           "PATH": "", "ADMIN_EMAILS": "boss@example.com"}
+    subprocess.run([sys.executable, "-c", setup, str(root), url], check=True, env=env, cwd=tmp_path)
+
+    def add_user(*args, password="AdminPass-123"):
+        return subprocess.run([sys.executable, str(root / "scripts" / "manage.py"), "add-user", *args],
+                              input=password + "\n", capture_output=True, text=True, encoding="utf-8",
+                              env=env, cwd=tmp_path)
+
+    made = add_user("Boss@Example.com", "관리자", "0001")
+    assert made.returncode == 0, made.stderr
+    assert "This account is an admin." in made.stdout
+    assert add_user("boss@example.com", "다시", "0002").returncode != 0      # 같은 이메일
+    assert add_user("other@example.com", "다른", "0001").returncode != 0     # 같은 학번
+    assert add_user("short@example.com", "짧음", "0003", password="short").returncode != 0
+    with create_engine(url).connect() as connection:
+        row = connection.execute(select(Users.password_hash, Users.email)).one()
+    assert row.email == "boss@example.com"
+    assert PasswordHash.recommended().verify("AdminPass-123", row.password_hash)
