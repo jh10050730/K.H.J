@@ -41,10 +41,10 @@ ApiClient _client(_FakeAdapter adapter) {
 }
 
 void main() {
-  test('기본 요청 제한 시간은 70초다(무료 서버 콜드 스타트 대비)', () {
+  test('기본 요청 제한 시간은 20초다', () {
     final client = ApiClient(jar: CookieJar());
-    expect(client.dio.options.connectTimeout, const Duration(seconds: 70));
-    expect(client.dio.options.receiveTimeout, const Duration(seconds: 70));
+    expect(client.dio.options.connectTimeout, const Duration(seconds: 20));
+    expect(client.dio.options.receiveTimeout, const Duration(seconds: 20));
     expect(client.dio.options.baseUrl, kBaseUrl);
   });
 

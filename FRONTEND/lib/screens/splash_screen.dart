@@ -8,9 +8,8 @@ import 'main_shell.dart';
 
 /// 앱을 켠 직후 로그인 상태를 확인하는 동안 보여 주는 화면.
 ///
-/// 무료 서버는 한동안 요청이 없으면 잠들어 첫 응답에 20초~1분이 걸린다.
-/// 그래서 돌아가는 건조기 그림으로 기다리는 중임을 보여 주고, 몇 초가 지나면
-/// 왜 오래 걸리는지 안내한다. [error]가 있으면 다시 시도 버튼을 보여 준다.
+/// 돌아가는 건조기 그림으로 기다리는 중임을 보여 주고, 몇 초가 지나도 응답이
+/// 없으면 연결이 느리다고 안내한다. [error]가 있으면 다시 시도 버튼을 보여 준다.
 class LoadingSplash extends StatefulWidget {
   const LoadingSplash({
     super.key,
@@ -27,7 +26,7 @@ class LoadingSplash extends StatefulWidget {
   /// 로그인 화면으로 넘어가기.
   final VoidCallback? onSkip;
 
-  /// 이 시간이 지나면 '서버를 깨우는 중' 안내를 덧붙인다.
+  /// 이 시간이 지나면 '연결이 느려요' 안내를 덧붙인다.
   final Duration slowAfter;
 
   @override
@@ -94,8 +93,8 @@ class _LoadingSplashState extends State<LoadingSplash>
       title = '서버에 연결하지 못했어요';
       detail = error;
     } else if (_slow) {
-      title = '서버를 깨우는 중이에요';
-      detail = '한동안 쓰지 않으면 서버가 잠들어요.\n처음 연결은 최대 1분 정도 걸릴 수 있어요.';
+      title = '서버 연결이 조금 느려요';
+      detail = '와이파이나 데이터 연결을 확인해 주세요.\n잠시만 기다리면 이어서 불러올게요.';
     } else {
       title = '건조기 현황을 불러오는 중이에요';
       detail = null;
