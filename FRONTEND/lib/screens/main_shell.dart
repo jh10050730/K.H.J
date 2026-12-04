@@ -79,7 +79,7 @@ class _MainShellState extends State<MainShell> {
     final footerHeight = jhyFooterHeight(context);
     final navBottom = jhyNavBottom(context);
     final pages = <Widget>[
-      NoticeScreen(userState: _mockState),
+      NoticeScreen(userState: _mockState, openDrawer: _openSettings),
       HomeScreen(
         openDrawer: _openSettings,
         userState: _mockState,

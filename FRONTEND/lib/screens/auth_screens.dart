@@ -108,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            '건조기가 끝나는 순간,\n바로 알려드릴께요.',
+                            '건조기가 끝나는 순간,\n바로 알려드릴게요.',
                             style: TextStyle(
                               color: context.jhy.emphasis,
                               fontSize: 24,

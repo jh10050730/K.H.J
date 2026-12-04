@@ -10,7 +10,10 @@ import '../widgets.dart';
 import 'main_shell.dart';
 
 class NoticeScreen extends StatefulWidget {
-  const NoticeScreen({super.key, this.userState});
+  const NoticeScreen({super.key, this.userState, this.openDrawer});
+
+  /// 왼쪽 위 설정 버튼(없으면 숨김).
+  final VoidCallback? openDrawer;
 
   /// 받은 완료 알림·재알림을 '알림' 탭 맨 위에 보여준다.
   final LiveAppState? userState;
@@ -26,7 +29,15 @@ class _NoticeScreenState extends State<NoticeScreen> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        const Positioned(right: 17, top: 8, child: JhyWordmark()),
+        if (widget.openDrawer != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: ScreenHeader(openDrawer: widget.openDrawer!),
+          )
+        else
+          const Positioned(right: 17, top: 8, child: JhyWordmark()),
         Positioned(
           left: 19,
           top: 60,

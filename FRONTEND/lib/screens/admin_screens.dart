@@ -335,6 +335,7 @@ class _AdminShellState extends State<AdminShell> {
         onWrite: _showWrite,
         onInquiry: _showInquiry,
         onDelete: _deleteNotice,
+        openDrawer: _openSettings,
       ),
       HomeScreen(
         openDrawer: _openSettings,
@@ -444,8 +445,12 @@ class AdminNoticeScreen extends StatelessWidget {
     required this.onInquiry,
     required this.onDelete,
     this.deleting = const {},
+    this.openDrawer,
     super.key,
   });
+
+  /// 왼쪽 위 설정 버튼(없으면 숨김).
+  final VoidCallback? openDrawer;
 
   final List<Notice> notices;
   final List<Inquiry> inquiries;
@@ -466,7 +471,15 @@ class AdminNoticeScreen extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox.expand(
     child: Stack(
       children: [
-        const Positioned(right: 22, top: 8, child: JhyWordmark()),
+        if (openDrawer != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: ScreenHeader(openDrawer: openDrawer!),
+          )
+        else
+          const Positioned(right: 22, top: 8, child: JhyWordmark()),
         // 탭과 '글 작성'을 한 줄에 두어 좁은 화면에서도 겹치지 않게 한다.
         Positioned(
           left: 20,
@@ -1458,7 +1471,9 @@ class AdminMyScreen extends StatelessWidget {
             ),
             child: Column(
               children: [
+                _AdminMenuRow(label: '공지사항 작성', onTap: onWriteNotice),
                 _AdminMenuRow(label: '공지사항 삭제', onTap: onDeleteNotices),
+                _AdminMenuRow(label: '문의사항 내역', onTap: onOpenInquiries),
                 _AdminMenuRow(
                   label: '비밀번호 변경',
                   onTap: () => Navigator.of(context).push(
@@ -1468,8 +1483,6 @@ class AdminMyScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                _AdminMenuRow(label: '공지사항 작성', onTap: onWriteNotice),
-                _AdminMenuRow(label: '문의사항 내역', onTap: onOpenInquiries),
               ],
             ),
           ),
@@ -1586,12 +1599,23 @@ class _AdminMenuRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 22,
+                color: context.jhy.muted,
+              ),
+            ],
           ),
         ),
       ),

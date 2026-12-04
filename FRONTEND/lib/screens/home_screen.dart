@@ -1668,7 +1668,8 @@ class _AdminMachineDetail extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              Center(
+              Align(
+                alignment: Alignment.centerLeft,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
