@@ -21,8 +21,13 @@ def notice_view(row):
 
 @router_notices.get("/api/v1/admin/notices", dependencies=[Depends(get_admin)])
 @router_notices.get("/api/v1/notices")
-def notices(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0), db: Session = Depends(Create_db)):
-    return [notice_view(row) for row in db.scalars(select(Notice).order_by(
+def notices(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0),
+            pinned: bool | None = Query(None, description="true면 홈에 띄우는 고정 공지만"),
+            db: Session = Depends(Create_db)):
+    query = select(Notice)
+    if pinned is not None:
+        query = query.where(Notice.pinned.is_(pinned))
+    return [notice_view(row) for row in db.scalars(query.order_by(
         Notice.pinned.desc(), Notice.created_at.desc(), Notice.id.desc()).offset(offset).limit(limit))]
 
 

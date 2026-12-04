@@ -117,10 +117,13 @@ class FakeRepository implements Repository {
       pushUnregistered.add(token);
 
   @override
-  Future<List<Notice>> notices() async {
+  Future<List<Notice>> notices({bool pinnedOnly = false}) async {
     final error = noticesError;
     if (error != null) throw error;
-    return List.of(noticeList);
+    return [
+      for (final notice in noticeList)
+        if (!pinnedOnly || notice.pinned) notice,
+    ];
   }
 
   @override

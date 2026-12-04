@@ -72,6 +72,25 @@ class FakeAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<void> setNoticePinned(String id, bool pinned) async {
+    _check();
+    calls.add('setNoticePinned:$id:$pinned');
+    noticeList = [
+      for (final n in noticeList)
+        n.id == id
+            ? Notice(
+                id: n.id,
+                title: n.title,
+                content: n.content,
+                pinned: pinned,
+                createdAt: n.createdAt,
+                updatedAt: n.updatedAt,
+              )
+            : n,
+    ];
+  }
+
+  @override
   Future<List<Inquiry>> inquiries() async {
     _check();
     return List.of(inquiryList);

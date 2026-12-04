@@ -17,7 +17,8 @@ abstract class Repository {
   Future<void> addFavorite(String deviceId);
   Future<void> removeFavorite(String deviceId);
   Future<int> pollSeconds();
-  Future<List<Notice>> notices();
+  /// [pinnedOnly]면 홈 화면에 띄우는 고정 공지만.
+  Future<List<Notice>> notices({bool pinnedOnly = false});
   Future<void> registerPushToken(String token);
   Future<void> unregisterPushToken(String token);
   Future<void> createInquiry({
@@ -136,8 +137,11 @@ class ApiRepository implements Repository {
   }
 
   @override
-  Future<List<Notice>> notices() async => [
-    for (final item in await api.get<List<dynamic>>('/api/v1/notices'))
+  Future<List<Notice>> notices({bool pinnedOnly = false}) async => [
+    for (final item in await api.get<List<dynamic>>(
+      '/api/v1/notices',
+      query: pinnedOnly ? {'pinned': 'true', 'limit': 5} : null,
+    ))
       Notice.fromJson(item as Map<String, dynamic>),
   ];
 

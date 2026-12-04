@@ -30,6 +30,25 @@ def test_notice_crud_pinning_and_admin_authorization(client, users):
     assert client.get("/api/v1/notices/" + first["id"]).status_code == 404
 
 
+def test_home_shows_only_pinned_notices_and_admin_can_toggle_pin(client, users):
+    """홈 화면은 ?pinned=true로 고정 공지만 받고, 관리자는 PATCH로 고정을 켜고 끈다."""
+    login(client, "admin@example.com")
+    plain = client.post("/api/v1/admin/notices", json={"title": "일반", "content": "본문"}).json()
+    pinned = client.post("/api/v1/admin/notices",
+                         json={"title": "홈 공지", "content": "본문", "pinned": True}).json()
+    client.cookies.clear()
+    login(client)
+    titles = lambda url: [item["title"] for item in client.get(url).json()]
+    assert titles("/api/v1/notices?pinned=true") == ["홈 공지"]
+    assert titles("/api/v1/notices?pinned=false") == ["일반"]
+    assert titles("/api/v1/notices") == ["홈 공지", "일반"]
+    client.cookies.clear()
+    login(client, "admin@example.com")
+    assert client.patch("/api/v1/admin/notices/" + plain["id"], json={"pinned": True}).json()["pinned"] is True
+    assert client.patch("/api/v1/admin/notices/" + pinned["id"], json={"pinned": False}).json()["pinned"] is False
+    assert titles("/api/v1/notices?pinned=true") == ["일반"]
+
+
 def test_inquiry_privacy_admin_filters_and_status(client, device, users):
     login(client)
     data = {"device_id": "dryer-01", "error_type": "센서 오류", "title": "확인 요청", "content": "장치 상태를 확인해 주세요."}

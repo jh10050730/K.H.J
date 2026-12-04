@@ -235,6 +235,12 @@ class LiveAppState extends ChangeNotifier {
       devices = {for (final d in list) d.deviceId: d};
       loadError = null;
       _reconcile();
+      // 고정 공지는 자주 바뀌지 않으니 1분에 한 번만 다시 받는다.
+      final noticesAt = _homeNoticesAt;
+      if (noticesAt == null ||
+          _now().difference(noticesAt) > const Duration(minutes: 1)) {
+        unawaited(loadHomeNotices());
+      }
     } on ApiException catch (error) {
       if (generation == _userGeneration) loadError = error.message;
     } finally {
@@ -246,7 +252,29 @@ class LiveAppState extends ChangeNotifier {
 
   /// 로그인·복원 직후 계정 데이터(즐겨찾기·알림 신청·알림 이력)를 서버에서 받는다.
   Future<void> loadAccount() async {
-    await Future.wait([loadFavorites(), loadSubscriptions(), loadNotifications()]);
+    await Future.wait([
+      loadFavorites(),
+      loadSubscriptions(),
+      loadNotifications(),
+      loadHomeNotices(),
+    ]);
+  }
+
+  /// 홈 화면 위쪽에 띄우는 고정 공지(관리자가 '홈에 공지로 표시'를 켠 것).
+  List<Notice> homeNotices = const [];
+  DateTime? _homeNoticesAt;
+
+  Future<void> loadHomeNotices() async {
+    _homeNoticesAt = _now();
+    try {
+      final list = await repo.notices(pinnedOnly: true);
+      if (_disposed) return;
+      homeNotices = list;
+      _notify();
+    } on ApiException catch (error) {
+      // 공지는 보조 정보라 실패해도 홈은 그대로 쓴다(다음 주기에 다시 받는다).
+      debugPrint('홈 공지 불러오기 실패: ${error.message}');
+    }
   }
 
   /// 서버 구독 목록이 기준이다(기기 저장은 다음 실행 전까지의 캐시).

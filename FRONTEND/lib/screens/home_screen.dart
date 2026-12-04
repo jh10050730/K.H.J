@@ -165,6 +165,15 @@ class _HomeScreenState extends State<HomeScreen> {
     };
   }
 
+  /// 홈 위쪽에 띄울 고정 공지. 불러오는 중이거나 오류가 있으면 그 안내를 먼저 보여 준다.
+  List<Notice> get _homeNotices {
+    final state = widget.userState;
+    if (state == null || state.loading || state.loadError != null) {
+      return const [];
+    }
+    return state.homeNotices;
+  }
+
   void _toast(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -225,6 +234,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
+                  if (_homeNotices.isNotEmpty)
+                    Positioned(
+                      left: 13,
+                      right: 13,
+                      top: 86,
+                      height: 28,
+                      child: _HomeNoticeBanner(notices: _homeNotices),
+                    )
+                  else
                   Positioned(
                     left: 17,
                     right: 17,
@@ -1765,3 +1783,118 @@ class _AdminMachineDetail extends StatelessWidget {
     );
   }
 }
+
+/// 홈 위쪽의 공지 띠. 관리자가 '홈 화면에 공지로 띄우기'를 켠 공지를 보여 주고,
+/// 누르면 내용을 연다(여러 개면 모두).
+class _HomeNoticeBanner extends StatelessWidget {
+  const _HomeNoticeBanner({required this.notices});
+
+  final List<Notice> notices;
+
+  void _open(BuildContext context) => showJhyDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: context.jhy.raised,
+      title: Text(notices.length == 1 ? notices.first.title : '공지사항'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (i, notice) in notices.indexed) ...[
+              if (i > 0) const Divider(height: 28),
+              if (notices.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    notice.title,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              Text(notice.content, style: const TextStyle(height: 1.45)),
+              const SizedBox(height: 6),
+              Text(
+                kstDate(notice.createdAt),
+                style: TextStyle(color: context.jhy.subtle, fontSize: 12),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('확인'),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final first = notices.first;
+    final more = notices.length - 1;
+    return Semantics(
+      button: true,
+      label: '공지: ${first.title}${more > 0 ? ' 외 $more건' : ''}',
+      excludeSemantics: true,
+      child: Material(
+        color: JhyColors.purple.withValues(alpha: .13),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: const Key('homeNoticeBanner'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _open(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.campaign_rounded,
+                  size: 16,
+                  color: JhyColors.purple,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '공지',
+                  style: TextStyle(
+                    color: context.jhy.brandText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    first.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: context.jhy.text,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (more > 0)
+                  Text(
+                    ' 외 $more건',
+                    style: TextStyle(
+                      color: context.jhy.secondaryText,
+                      fontSize: 12,
+                    ),
+                  ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: context.jhy.muted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+

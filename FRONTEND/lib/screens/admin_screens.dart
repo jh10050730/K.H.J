@@ -105,9 +105,13 @@ class _AdminShellState extends State<AdminShell> {
     showJhySnackBar(context, SnackBar(content: Text(message)));
   }
 
-  Future<String?> _createNotice(String title, String body) async {
+  Future<String?> _createNotice(String title, String body, bool pinned) async {
     try {
-      await _services!.admin.createNotice(title: title, content: body);
+      await _services!.admin.createNotice(
+        title: title,
+        content: body,
+        pinned: pinned,
+      );
     } on ApiException catch (error) {
       if (error.network) {
         // 응답만 늦었을 수 있다. 목록을 다시 받아 중복 게시를 막도록 안내한다.
@@ -122,9 +126,24 @@ class _AdminShellState extends State<AdminShell> {
       _noticeTab = 0;
       _overlay = null;
     });
-    _toast('공지를 게시했어요.');
+    _toast(pinned ? '공지를 게시하고 홈 화면에 띄웠어요.' : '공지를 게시했어요.');
     unawaited(_reload());
+    unawaited(_services!.state.loadHomeNotices());
     return null;
+  }
+
+  /// 공지를 홈 화면에 고정하거나 푼다.
+  Future<void> _togglePin(Notice notice) async {
+    final pinned = !notice.pinned;
+    try {
+      await _services!.admin.setNoticePinned(notice.id, pinned);
+    } on ApiException catch (error) {
+      _toast(error.message);
+      return;
+    }
+    _toast(pinned ? '홈 화면에 공지로 띄웠어요.' : '홈 화면에서 내렸어요.');
+    unawaited(_reload());
+    unawaited(_services!.state.loadHomeNotices());
   }
 
   Future<void> _deleteNotice(Notice notice) async {
@@ -335,6 +354,7 @@ class _AdminShellState extends State<AdminShell> {
         onWrite: _showWrite,
         onInquiry: _showInquiry,
         onDelete: _deleteNotice,
+        onTogglePin: _togglePin,
         openDrawer: _openSettings,
       ),
       HomeScreen(
@@ -446,8 +466,12 @@ class AdminNoticeScreen extends StatelessWidget {
     required this.onDelete,
     this.deleting = const {},
     this.openDrawer,
+    this.onTogglePin,
     super.key,
   });
+
+  /// 공지를 홈 화면에 고정하거나 푼다(공지를 눌러 연 창에서).
+  final ValueChanged<Notice>? onTogglePin;
 
   /// 왼쪽 위 설정 버튼(없으면 숨김).
   final VoidCallback? openDrawer;
@@ -575,6 +599,9 @@ class AdminNoticeScreen extends StatelessWidget {
                                     deleteMode: deleteMode,
                                     deleting: deleting.contains(notice.id),
                                     onDelete: () => onDelete(notice),
+                                    onTogglePin: onTogglePin == null
+                                        ? null
+                                        : () => onTogglePin!(notice),
                                   ),
                                 );
                               },
@@ -647,12 +674,14 @@ class _AdminNoticeRow extends StatelessWidget {
     required this.deleteMode,
     required this.onDelete,
     this.deleting = false,
+    this.onTogglePin,
   });
 
   final Notice notice;
   final bool deleteMode;
   final bool deleting;
   final VoidCallback onDelete;
+  final VoidCallback? onTogglePin;
 
   @override
   Widget build(BuildContext context) => PressableScale(
@@ -666,6 +695,17 @@ class _AdminNoticeRow extends StatelessWidget {
                 title: Text(notice.title),
                 content: SingleChildScrollView(child: Text(notice.content)),
                 actions: [
+                  if (onTogglePin != null)
+                    TextButton(
+                      key: const Key('adminTogglePin'),
+                      onPressed: () {
+                        Navigator.of(dialogContext).pop();
+                        onTogglePin!();
+                      },
+                      child: Text(
+                        notice.pinned ? '홈에서 내리기' : '홈에 공지로 띄우기',
+                      ),
+                    ),
                   TextButton(
                     onPressed: () => Navigator.of(dialogContext).pop(),
                     child: const Text('확인'),
@@ -782,7 +822,8 @@ class AdminWriteScreen extends StatefulWidget {
   });
 
   final VoidCallback onBack;
-  final Future<String?> Function(String title, String body) onSubmit;
+  final Future<String?> Function(String title, String body, bool pinned)
+  onSubmit;
   final VoidCallback onOpenInquiries;
 
   @override
@@ -796,6 +837,9 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
 
   final _title = TextEditingController();
   final _body = TextEditingController();
+
+  /// 홈 화면 위쪽에 공지로 띄울지.
+  bool _pinned = false;
   bool _busy = false;
 
   @override
@@ -865,7 +909,11 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
     setState(() => _busy = true);
     String? error;
     try {
-      error = await widget.onSubmit(_title.text.trim(), _body.text.trim());
+      error = await widget.onSubmit(
+        _title.text.trim(),
+        _body.text.trim(),
+        _pinned,
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -958,7 +1006,12 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
               style: const TextStyle(fontSize: 16),
               decoration: _adminInputDecoration(context, '제목'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 6),
+            _PinCheck(
+              value: _pinned,
+              onChanged: (value) => setState(() => _pinned = value),
+            ),
+            const SizedBox(height: 6),
             Expanded(
               child: TextField(
                 key: const Key('adminNoticeBody'),
@@ -1744,3 +1797,58 @@ Future<void> _showAdminErrorDialog(
     ),
   ),
 );
+
+/// 공지 작성 화면의 '홈 화면에 공지로 띄우기' 체크.
+class _PinCheck extends StatelessWidget {
+  const _PinCheck({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: value,
+    label: '홈 화면에 공지로 띄우기',
+    excludeSemantics: true,
+    child: InkWell(
+      key: const Key('adminNoticePinned'),
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        child: Row(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: value ? JhyColors.purple : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: value ? JhyColors.purple : context.jhy.muted,
+                  width: 1.6,
+                ),
+              ),
+              child: value
+                  ? const Icon(Icons.check, size: 15, color: Colors.white)
+                  : null,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '홈 화면에 공지로 띄우기',
+                style: TextStyle(
+                  color: value ? context.jhy.text : context.jhy.secondaryText,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+

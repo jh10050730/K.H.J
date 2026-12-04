@@ -13,6 +13,9 @@ abstract class AdminRepository {
   });
   Future<void> deleteNotice(String id);
 
+  /// 홈 화면 공지로 고정하거나 푼다.
+  Future<void> setNoticePinned(String id, bool pinned);
+
   Future<List<Inquiry>> inquiries();
 
   /// [status]는 unread · reviewing · resolved.
@@ -75,6 +78,14 @@ class ApiAdminRepository implements AdminRepository {
   @override
   Future<void> deleteNotice(String id) async {
     await api.delete<Object?>('/api/v1/admin/notices/${_id(id)}');
+  }
+
+  @override
+  Future<void> setNoticePinned(String id, bool pinned) async {
+    await api.patch<Object?>(
+      '/api/v1/admin/notices/${_id(id)}',
+      body: {'pinned': pinned},
+    );
   }
 
   @override
