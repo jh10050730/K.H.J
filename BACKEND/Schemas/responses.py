@@ -35,8 +35,10 @@ class LoginResult(Strict):
     message: str
     is_admin: bool
     verification_required: bool = Field(
-        description="true면 관리자 2단계 로그인: 이메일로 보낸 인증번호를 POST /api/v1/users/login/verify로 확인해야 "
-                    "로그인(세션 쿠키)이 된다")
+        description="true면 관리자 2단계 로그인: code_email_options 중 하나를 code_email_index로 골라 다시 "
+                    "로그인하면 그 주소로 인증번호를 보내고, POST /api/v1/users/login/verify로 확인해야 로그인된다")
+    code_email_options: list[str] = Field(description="인증번호를 받을 수 있는 이메일(일부 가림). 관리자 2단계에서만 채움")
+    code_sent: bool = Field(description="이번 요청으로 인증번호를 보냈으면 true")
 
 
 class UserProfile(Strict):

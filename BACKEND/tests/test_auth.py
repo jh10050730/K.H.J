@@ -108,7 +108,7 @@ def test_smtp_failure_is_safe(client, monkeypatch):
 
 def test_login_session_cookie_logout(client, users, db):
     result = login(client)
-    assert result.json() == {"message": "로그인 성공", "is_admin": False, "verification_required": False}
+    assert result.json() == {"message": "로그인 성공", "is_admin": False, "verification_required": False, "code_email_options": [], "code_sent": False}
     cookie = result.headers["set-cookie"]
     assert "HttpOnly" in cookie and "Max-Age=86400" in cookie and "SameSite=lax" in cookie
     token = client.cookies.get("session_id")
@@ -171,6 +171,6 @@ def test_shared_login_returns_role_and_enforces_admin_access(client, users):
     assert client.get("/api/v1/admin/devices").status_code == 401
     assert login(client).json()["is_admin"] is False
     assert client.get("/api/v1/admin/devices").status_code == 403
-    assert login(client, users[2].email).json() == {"message": "로그인 성공", "is_admin": True, "verification_required": False}
+    assert login(client, users[2].email).json() == {"message": "로그인 성공", "is_admin": True, "verification_required": False, "code_email_options": [], "code_sent": False}
     assert client.get("/api/v1/users/me").json()["is_admin"] is True
     assert client.get("/api/v1/admin/devices").status_code == 200

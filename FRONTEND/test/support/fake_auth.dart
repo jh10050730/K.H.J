@@ -40,15 +40,30 @@ class FakeAuthRepository implements AuthRepository {
   /// true면 관리자처럼 로그인 2단계(이메일 인증번호)를 요구한다.
   bool requireLoginCode = false;
   String loginCode = '123456';
+  List<String> codeEmails = const ['jh1*****@gmail.com', 'kim*****@gmail.com'];
 
   @override
-  Future<bool> login(String email, String password) async {
-    calls.add('login:$email');
+  Future<LoginStart> login(
+    String email,
+    String password, {
+    int? codeEmailIndex,
+  }) async {
+    calls.add(
+      codeEmailIndex == null
+          ? 'login:$email'
+          : 'loginCode:$email:$codeEmailIndex',
+    );
     final error = loginError;
     if (error != null) throw error;
-    if (requireLoginCode) return true;
+    if (requireLoginCode) {
+      return LoginStart(
+        codeRequired: true,
+        codeEmails: codeEmails,
+        codeSent: codeEmailIndex != null,
+      );
+    }
     loggedIn = true;
-    return false;
+    return const LoginStart();
   }
 
   @override

@@ -51,10 +51,14 @@ class _LoginScreenState extends State<LoginScreen> {
     // 관리자는 이메일로 받은 인증번호까지 확인해야 로그인된다.
     final codeEmail = session.pendingCodeEmail;
     if (error == null && codeEmail != null) {
+      // 다이얼로그가 다시 그려질 때 이미 비워진 세션 값을 읽지 않도록 지금 값을 붙잡아 둔다.
+      final options = List<String>.of(session.pendingCodeOptions);
+      final password = _password.text;
       final done = await showJhyDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _LoginCodeDialog(email: codeEmail),
+        builder: (_) =>
+            _LoginCodeDialog(options: options, password: password),
       );
       if (done != true) session.cancelLoginCode();
     }
@@ -1939,11 +1943,13 @@ class _GenderOption extends StatelessWidget {
   );
 }
 
-/// 관리자 로그인 2단계: 이메일로 보낸 6자리 인증번호를 입력받는다.
+/// 관리자 로그인 2단계: 인증번호를 받을 이메일을 고르고, 받은 6자리를 입력한다.
 class _LoginCodeDialog extends StatefulWidget {
-  const _LoginCodeDialog({required this.email});
+  const _LoginCodeDialog({required this.options, required this.password});
 
-  final String email;
+  /// 인증번호를 받을 수 있는 이메일(일부 가림).
+  final List<String> options;
+  final String password;
 
   @override
   State<_LoginCodeDialog> createState() => _LoginCodeDialogState();
@@ -1951,6 +1957,8 @@ class _LoginCodeDialog extends StatefulWidget {
 
 class _LoginCodeDialogState extends State<_LoginCodeDialog> {
   final _code = TextEditingController();
+  int _choice = 0;
+  bool _sent = false;
   bool _busy = false;
   String? _error;
 
@@ -1958,6 +1966,22 @@ class _LoginCodeDialogState extends State<_LoginCodeDialog> {
   void dispose() {
     _code.dispose();
     super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_busy) return;
+    final session = AppScope.of(context).session;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await session.requestLoginCode(widget.password, _choice);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+      if (error == null) _sent = true;
+    });
   }
 
   Future<void> _submit() async {
@@ -1985,57 +2009,87 @@ class _LoginCodeDialogState extends State<_LoginCodeDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: context.jhy.surface,
-    title: const Text('관리자 로그인 인증'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '${widget.email}(으)로 보낸 6자리 인증번호를 입력해 주세요. '
-          '5분 동안 쓸 수 있어요.',
-          style: TextStyle(color: context.jhy.secondaryText, fontSize: 14),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          key: const Key('loginCode'),
-          controller: _code,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          onSubmitted: (_) => _submit(),
-          decoration: const InputDecoration(
-            hintText: '인증번호 6자리',
-            counterText: '',
-          ),
-        ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              _error!,
-              key: const Key('loginCodeError'),
-              style: TextStyle(color: context.jhy.redText, fontSize: 12),
+  Widget build(BuildContext context) {
+    final secondary = TextStyle(color: context.jhy.secondaryText, fontSize: 14);
+    return AlertDialog(
+      backgroundColor: context.jhy.surface,
+      title: const Text('관리자 로그인 인증'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!_sent) ...[
+            Text('인증번호를 받을 이메일을 골라 주세요.', style: secondary),
+            const SizedBox(height: 8),
+            for (var i = 0; i < widget.options.length; i++)
+              RadioListTile<int>(
+                key: Key('loginCodeEmail$i'),
+                value: i,
+                groupValue: _choice,
+                onChanged: _busy ? null : (v) => setState(() => _choice = v!),
+                title: Text(widget.options[i]),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+              ),
+          ] else ...[
+            Text(
+              '${widget.options[_choice]}(으)로 보낸 6자리 인증번호를 입력해 주세요. '
+              '5분 동안 쓸 수 있어요.',
+              style: secondary,
             ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('loginCode'),
+              controller: _code,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              onSubmitted: (_) => _submit(),
+              decoration: const InputDecoration(
+                hintText: '인증번호 6자리',
+                counterText: '',
+              ),
+            ),
+          ],
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _error!,
+                key: const Key('loginCodeError'),
+                style: TextStyle(color: context.jhy.redText, fontSize: 12),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: const Text('취소'),
+        ),
+        if (_sent)
+          TextButton(
+            key: const Key('loginCodeResend'),
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                    _sent = false;
+                    _error = null;
+                    _code.clear();
+                  }),
+            child: const Text('다른 이메일'),
           ),
+        TextButton(
+          key: Key(_sent ? 'loginCodeSubmit' : 'loginCodeSend'),
+          onPressed: _busy ? null : (_sent ? _submit : _send),
+          child: _busy
+              ? const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(_sent ? '확인' : '인증번호 보내기'),
+        ),
       ],
-    ),
-    actions: [
-      TextButton(
-        onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-        child: const Text('취소'),
-      ),
-      TextButton(
-        key: const Key('loginCodeSubmit'),
-        onPressed: _busy ? null : _submit,
-        child: _busy
-            ? const SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Text('확인'),
-      ),
-    ],
-  );
+    );
+  }
 }

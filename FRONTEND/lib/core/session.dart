@@ -52,17 +52,23 @@ class Session extends ChangeNotifier {
   }
 
   /// 성공하면 null, 실패하면 화면에 보여 줄 메시지.
-  /// 관리자 로그인 2단계를 기다리는 이메일(인증번호를 보낸 주소). 없으면 null.
+  /// 관리자 로그인 2단계를 기다리는 계정 이메일. 없으면 null.
   String? pendingCodeEmail;
+
+  /// 인증번호를 받을 수 있는 이메일(일부 가림). 하나를 골라 [requestLoginCode]로 보낸다.
+  List<String> pendingCodeOptions = const [];
 
   /// 성공하면 null, 실패하면 화면에 보여 줄 메시지. 관리자는 null을 돌려주고
   /// [pendingCodeEmail]을 채운다. 그 뒤 [verifyLoginCode]로 마무리한다.
   Future<String?> login(String email, String password) async {
     final normalized = email.trim().toLowerCase();
     pendingCodeEmail = null;
+    pendingCodeOptions = const [];
     try {
-      if (await auth.login(normalized, password)) {
+      final start = await auth.login(normalized, password);
+      if (start.codeRequired) {
         pendingCodeEmail = normalized;
+        pendingCodeOptions = start.codeEmails;
         notifyListeners();
         return null;
       }
@@ -73,6 +79,19 @@ class Session extends ChangeNotifier {
     }
     restoring = false;
     notifyListeners();
+    return null;
+  }
+
+  /// 관리자 로그인 2단계: 고른 이메일([index])로 인증번호를 보낸다. 성공하면 null.
+  Future<String?> requestLoginCode(String password, int index) async {
+    final email = pendingCodeEmail;
+    if (email == null) return '처음부터 다시 로그인해 주세요.';
+    try {
+      final start = await auth.login(email, password, codeEmailIndex: index);
+      if (!start.codeSent) return '인증번호를 보내지 못했어요. 다시 시도해 주세요.';
+    } on ApiException catch (error) {
+      return error.message;
+    }
     return null;
   }
 
@@ -88,6 +107,7 @@ class Session extends ChangeNotifier {
       return error.message;
     }
     pendingCodeEmail = null;
+    pendingCodeOptions = const [];
     restoring = false;
     notifyListeners();
     return null;
@@ -95,6 +115,7 @@ class Session extends ChangeNotifier {
 
   void cancelLoginCode() {
     pendingCodeEmail = null;
+    pendingCodeOptions = const [];
     notifyListeners();
   }
 

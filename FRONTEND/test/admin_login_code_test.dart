@@ -18,6 +18,16 @@ void main() {
     final app = await openApp(tester, auth: auth, loggedOut: true);
     await enterLogin(tester);
     expect(find.text('관리자 로그인 인증'), findsOneWidget);
+    // 인증번호를 받을 이메일 두 개 중 하나를 고른다(고르기 전에는 보내지 않음).
+    expect(find.text('jh1*****@gmail.com'), findsOneWidget);
+    expect(find.text('kim*****@gmail.com'), findsOneWidget);
+    expect(auth.calls.where((c) => c.startsWith('loginCode')), isEmpty);
+    await tester.tap(find.byKey(const Key('loginCodeEmail1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('loginCodeSend')));
+    await tester.pumpAndSettle();
+    expect(auth.calls, contains('loginCode:${testAdmin.email}:1'));
+    expect(find.textContaining('kim*****@gmail.com(으)로 보낸'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('loginCode')), '000000');
     await tester.tap(find.byKey(const Key('loginCodeSubmit')));

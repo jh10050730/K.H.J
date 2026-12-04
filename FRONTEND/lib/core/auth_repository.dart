@@ -8,10 +8,38 @@ String studentNumber({
   required String number,
 }) => '$grade$classroom${number.padLeft(2, '0')}';
 
+/// 로그인 요청 결과. 관리자는 [codeRequired]이고, 인증번호를 받을 이메일(일부 가림)을 고른다.
+class LoginStart {
+  const LoginStart({
+    this.codeRequired = false,
+    this.codeEmails = const [],
+    this.codeSent = false,
+  });
+
+  factory LoginStart.fromJson(Object? json) {
+    if (json is! Map) return const LoginStart();
+    final emails = json['code_email_options'];
+    return LoginStart(
+      codeRequired: json['verification_required'] == true,
+      codeEmails: emails is List ? [for (final e in emails) '$e'] : const [],
+      codeSent: json['code_sent'] == true,
+    );
+  }
+
+  final bool codeRequired;
+  final List<String> codeEmails;
+  final bool codeSent;
+}
+
 /// 로그인·가입·비밀번호·프로필처럼 계정에 관한 서버 기능.
 abstract class AuthRepository {
-  /// 로그인. 관리자처럼 이메일 인증번호가 더 필요하면 true(세션은 아직 없음).
-  Future<bool> login(String email, String password);
+  /// 로그인. 관리자는 세션 대신 [LoginStart.codeRequired]를 돌려준다.
+  /// [codeEmailIndex]를 주면 그 순번의 이메일로 인증번호를 보낸다.
+  Future<LoginStart> login(
+    String email,
+    String password, {
+    int? codeEmailIndex,
+  });
 
   /// 관리자 로그인 2단계: 이메일로 받은 인증번호 확인.
   Future<void> verifyLoginCode(String email, String code);
@@ -50,13 +78,20 @@ class ApiAuthRepository implements AuthRepository {
   final ApiClient api;
 
   @override
-  Future<bool> login(String email, String password) async {
-    final result = await api.post<Object?>(
+  Future<LoginStart> login(
+    String email,
+    String password, {
+    int? codeEmailIndex,
+  }) async => LoginStart.fromJson(
+    await api.post<Object?>(
       '/api/v1/users/login',
-      body: {'email': email, 'password': password},
-    );
-    return result is Map && result['verification_required'] == true;
-  }
+      body: {
+        'email': email,
+        'password': password,
+        'code_email_index': ?codeEmailIndex,
+      },
+    ),
+  );
 
   @override
   Future<void> verifyLoginCode(String email, String code) async {

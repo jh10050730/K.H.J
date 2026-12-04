@@ -27,6 +27,11 @@ def admin_login_code_required() -> bool:
     return os.getenv("ADMIN_LOGIN_EMAIL_CODE", "1").lower() not in {"0", "false", "no"}
 
 
+def admin_login_code_emails() -> list[str]:
+    """관리자 로그인 인증번호를 받을 주소(쉼표 구분). 비우면 관리자 계정 이메일로 보낸다."""
+    return [v.strip().lower() for v in os.getenv("ADMIN_LOGIN_CODE_EMAILS", "").split(",") if v.strip()]
+
+
 def login_failure_limit() -> int:
     return int(os.getenv("LOGIN_FAILURE_LIMIT", "10"))
 
@@ -84,17 +89,35 @@ def authenticate(login_data: loginData, db: Session) -> Users:
     return user
 
 
+def mask_email(address: str) -> str:
+    """jh10050730@gmail.com → jh1*****@gmail.com (누구 주소인지 알아볼 만큼만 보인다)."""
+    local, _, domain = address.partition("@")
+    return f"{local[:3]}{'*' * 5}@{domain}"
+
+
 @router_login.post("/api/v1/users/login", summary="관리자·일반 사용자 공통 로그인")
 def login(login_data: loginData, response: Response, db: Session = Depends(Create_db)) -> LoginResponse:
-    """일반 사용자는 바로 로그인된다. 관리자는 verification_required=true와 함께 이메일로 인증번호를 받고,
-    POST /api/v1/users/login/verify로 확인해야 로그인된다."""
+    """일반 사용자는 바로 로그인된다.
+
+    관리자는 2단계다. 비밀번호가 맞으면 인증번호를 받을 이메일 목록(code_email_options, 일부 가림)을 돌려준다.
+    하나를 골라 code_email_index와 함께 다시 보내면 그 주소로만 인증번호를 보내고, POST /api/v1/users/login/verify로
+    확인하면 로그인된다. 목록은 ADMIN_LOGIN_CODE_EMAILS(쉼표 구분), 비어 있으면 관리자 계정 이메일이다.
+    """
     user = authenticate(login_data, db)
     if is_admin(user) and admin_login_code_required():
         email = user.email
         db.commit()  # 비밀번호가 맞았으니 실패 횟수 초기화는 저장한다(세션은 아직 만들지 않는다).
-        make_and_send_email_number(email, purpose="admin_login")
-        return LoginResponse(message="관리자 로그인 인증번호를 이메일로 보냈습니다.", is_admin=True,
-                             verification_required=True)
+        targets = admin_login_code_emails() or [email]
+        options = [mask_email(t) for t in targets]
+        index = login_data.code_email_index
+        if index is None:
+            return LoginResponse(message="인증번호를 받을 이메일을 골라 주세요.", is_admin=True,
+                                 verification_required=True, code_email_options=options)
+        if index >= len(targets):
+            raise HTTPException(422, "인증번호를 받을 이메일을 다시 골라 주세요.")
+        make_and_send_email_number(email, purpose="admin_login", send_to=[targets[index]])
+        return LoginResponse(message=f"{options[index]}(으)로 인증번호를 보냈습니다.", is_admin=True,
+                             verification_required=True, code_email_options=options, code_sent=True)
     create_session(user, response, db)
     return LoginResponse(message="로그인 성공", is_admin=is_admin(user))
 

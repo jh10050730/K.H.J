@@ -166,8 +166,11 @@ def _send_mail(transport: tuple[str, str, str], to: str, code: str, purpose: str
         smtp.send_message(message)
 
 
-def make_and_send_email_number(email: str, purpose: str = "signup"):
+def make_and_send_email_number(email: str, purpose: str = "signup", send_to: list[str] | None = None):
+    """[email](계정)에 묶인 인증번호를 만들어 보낸다. [send_to]가 있으면 계정 이메일 대신 그 주소들로 보낸다
+    (예: 관리자 계정 하나의 로그인 인증번호를 관리자 여러 명이 받는 경우). 한 곳이라도 보내지면 성공."""
     email = str(email).lower()
+    recipients = [str(r).lower() for r in (send_to or [email])]
     transport = _mail_transport()
 
     key = email, purpose
@@ -187,7 +190,14 @@ def make_and_send_email_number(email: str, purpose: str = "signup"):
         _verifications[key] = record
 
     try:
-        _send_mail(transport, email, code, purpose)
+        failures = []
+        for recipient in recipients:
+            try:
+                _send_mail(transport, recipient, code, purpose)
+            except (smtplib.SMTPException, OSError) as failure:
+                failures.append(failure)
+        if len(failures) == len(recipients):
+            raise failures[0]
     except BaseException as error:
         with _lock:
             if _verifications.get(key) is record:
