@@ -6,6 +6,8 @@ class loginData(BaseModel):
     email: EmailStr
     # 관리자 2단계: 인증번호를 받을 이메일(code_email_options의 순번). 없으면 목록만 돌려준다.
     code_email_index: int | None = Field(default=None, ge=0, le=9)
+    # 자동 로그인: true면 로그인이 30일 유지된다(기본 24시간).
+    remember: bool = False
 
 
 class LoginResponse(BaseModel):
@@ -22,3 +24,4 @@ class LoginResponse(BaseModel):
 class LoginCodeData(BaseModel):
     email: EmailStr
     code: str = Field(min_length=1, max_length=16)
+    remember: bool = False

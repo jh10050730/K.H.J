@@ -141,6 +141,18 @@ class LiveAppState extends ChangeNotifier {
   late ThemeMode _themeMode;
   ThemeMode get themeMode => _themeMode;
 
+  static const _kAutoLogin = 'autoLogin';
+
+  /// 로그인 화면의 '자동 로그인' 체크 상태. 아직 고른 적이 없으면 null.
+  bool? get autoLogin => prefs.getBool(_kAutoLogin);
+  set autoLogin(bool? value) {
+    if (value == null) {
+      prefs.remove(_kAutoLogin);
+    } else {
+      prefs.setBool(_kAutoLogin, value);
+    }
+  }
+
   /// 마지막 조회가 실패했으면 사용자에게 보여 줄 메시지.
   String? loadError;
   bool loading = false;

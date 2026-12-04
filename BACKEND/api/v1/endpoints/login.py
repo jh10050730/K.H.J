@@ -118,7 +118,7 @@ def login(login_data: loginData, response: Response, db: Session = Depends(Creat
         make_and_send_email_number(email, purpose="admin_login", send_to=[targets[index]])
         return LoginResponse(message=f"{options[index]}(으)로 인증번호를 보냈습니다.", is_admin=True,
                              verification_required=True, code_email_options=options, code_sent=True)
-    create_session(user, response, db)
+    create_session(user, response, db, remember=login_data.remember)
     return LoginResponse(message="로그인 성공", is_admin=is_admin(user))
 
 
@@ -136,5 +136,5 @@ def login_verify(data: LoginCodeData, response: Response, db: Session = Depends(
         user = db.scalar(select(Users).where(Users.email == email))
         if user is None or not is_admin(user):
             raise HTTPException(401, _invalid)
-        create_session(user, response, db)
+        create_session(user, response, db, remember=data.remember)
     return LoginResponse(message="로그인 성공", is_admin=True)

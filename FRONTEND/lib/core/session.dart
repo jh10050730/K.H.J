@@ -34,6 +34,19 @@ class Session extends ChangeNotifier {
 
   Future<void> restore() async {
     restoreError = null;
+    // 자동 로그인을 끈 채 로그인했으면 앱을 다시 켤 때 로그인 화면부터 보여 준다.
+    // (아직 고른 적이 없으면 예전처럼 저장된 로그인을 이어 쓴다.)
+    if (state.autoLogin == false) {
+      try {
+        await auth.forgetLocalSession();
+      } on Object catch (error) {
+        debugPrint('로그인 쿠키 정리 실패: $error');
+      }
+      user = null;
+      restoring = false;
+      notifyListeners();
+      return;
+    }
     try {
       await _loadProfile(restored: true);
     } on ApiException catch (error) {
@@ -60,12 +73,21 @@ class Session extends ChangeNotifier {
 
   /// 성공하면 null, 실패하면 화면에 보여 줄 메시지. 관리자는 null을 돌려주고
   /// [pendingCodeEmail]을 채운다. 그 뒤 [verifyLoginCode]로 마무리한다.
-  Future<String?> login(String email, String password) async {
+  /// 자동 로그인 체크 상태(관리자 2단계 동안 기억한다).
+  bool _remember = false;
+
+  Future<String?> login(
+    String email,
+    String password, {
+    bool remember = false,
+  }) async {
     final normalized = email.trim().toLowerCase();
     pendingCodeEmail = null;
     pendingCodeOptions = const [];
+    _remember = remember;
+    state.autoLogin = remember;
     try {
-      final start = await auth.login(normalized, password);
+      final start = await auth.login(normalized, password, remember: remember);
       if (start.codeRequired) {
         pendingCodeEmail = normalized;
         pendingCodeOptions = start.codeEmails;
@@ -100,7 +122,7 @@ class Session extends ChangeNotifier {
     final email = pendingCodeEmail;
     if (email == null) return '처음부터 다시 로그인해 주세요.';
     try {
-      await auth.verifyLoginCode(email, code.trim());
+      await auth.verifyLoginCode(email, code.trim(), remember: _remember);
       await _loadProfile();
     } on ApiException catch (error) {
       user = null;

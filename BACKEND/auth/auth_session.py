@@ -47,10 +47,14 @@ def delete_session(session_id: str, db: Session) -> None:
         db.commit()
 
 
-def create_session(user: Users, response: Response, db: Session, purpose: str = "login"):
+REMEMBER_SECONDS = 30 * 86400  # 자동 로그인을 켜면 30일 동안 로그인이 유지된다.
+
+
+def create_session(user: Users, response: Response, db: Session, purpose: str = "login",
+                   remember: bool = False):
     token = secrets.token_urlsafe(32)
     now = utcnow()
-    lifetime = 600 if purpose == "reset" else 86400
+    lifetime = 600 if purpose == "reset" else (REMEMBER_SECONDS if remember else 86400)
     db.add(Session_Model(session_id=token, user_id=user.user_id, created_at=now,
                          expired_at=now + timedelta(seconds=lifetime), purpose=purpose))
     db.commit()

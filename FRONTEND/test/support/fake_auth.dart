@@ -43,11 +43,24 @@ class FakeAuthRepository implements AuthRepository {
   List<String> codeEmails = const ['jh1*****@gmail.com', 'kim*****@gmail.com'];
 
   @override
+  bool? lastRemember;
+  bool forgotLocalSession = false;
+
+  @override
+  Future<void> forgetLocalSession() async {
+    calls.add('forgetLocalSession');
+    forgotLocalSession = true;
+    loggedIn = false;
+  }
+
+  @override
   Future<LoginStart> login(
     String email,
     String password, {
     int? codeEmailIndex,
+    bool remember = false,
   }) async {
+    lastRemember = remember;
     calls.add(
       codeEmailIndex == null
           ? 'login:$email'
@@ -67,7 +80,12 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> verifyLoginCode(String email, String code) async {
+  Future<void> verifyLoginCode(
+    String email,
+    String code, {
+    bool remember = false,
+  }) async {
+    lastRemember = remember;
     calls.add('verifyLoginCode:$email:$code');
     if (code != loginCode) {
       throw const ApiException('인증번호가 올바르지 않습니다. 다시 확인해 주세요.', status: 401);

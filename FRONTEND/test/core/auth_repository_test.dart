@@ -48,7 +48,11 @@ void main() {
     await repo.login('kim@dsm.hs.kr', 'password1');
     final request = adapter.requests.single;
     expect(request.path, '/api/v1/users/login');
-    expect(request.data, {'email': 'kim@dsm.hs.kr', 'password': 'password1'});
+    expect(request.data, {
+      'email': 'kim@dsm.hs.kr',
+      'password': 'password1',
+      'remember': false,
+    });
   });
 
   test('me()는 프로필을 파싱한다', () async {

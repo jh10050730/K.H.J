@@ -174,3 +174,23 @@ def test_shared_login_returns_role_and_enforces_admin_access(client, users):
     assert login(client, users[2].email).json() == {"message": "로그인 성공", "is_admin": True, "verification_required": False, "code_email_options": [], "code_sent": False}
     assert client.get("/api/v1/users/me").json()["is_admin"] is True
     assert client.get("/api/v1/admin/devices").status_code == 200
+
+
+def test_auto_login_keeps_the_session_for_30_days(client, users, db):
+    """자동 로그인(remember)을 켜면 세션과 쿠키가 30일, 끄면 24시간 유지된다."""
+    from datetime import timedelta
+    from sqlalchemy import select
+    from models.session_model import Session_Model
+    from services.common import utc, utcnow
+
+    def lifetime(remember):
+        response = client.post("/api/v1/users/login",
+                               json={"email": users[0].email, "password": PASSWORD, "remember": remember})
+        assert response.status_code == 200
+        assert f"Max-Age={30 * 86400 if remember else 86400}" in response.headers["set-cookie"]
+        token = response.cookies["session_id"]
+        row = db.scalar(select(Session_Model).where(Session_Model.session_id == token))
+        return utc(row.expired_at) - utcnow()
+
+    assert timedelta(days=29) < lifetime(True) <= timedelta(days=30)
+    assert timedelta(hours=23) < lifetime(False) <= timedelta(days=1)

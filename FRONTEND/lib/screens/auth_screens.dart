@@ -34,6 +34,9 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   String? _error;
 
+  /// 자동 로그인 체크(지난번 선택을 기억한다).
+  late bool _remember = AppScope.of(context).state.autoLogin ?? false;
+
   Future<void> _login() async {
     if (_loading || !(_formKey.currentState?.validate() ?? false)) return;
     final session = AppScope.of(context).session;
@@ -42,7 +45,11 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     // 성공하면 루트가 알아서 홈 화면으로 바꾼다.
-    final error = await session.login(_id.text, _password.text);
+    final error = await session.login(
+      _id.text,
+      _password.text,
+      remember: _remember,
+    );
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -144,6 +151,14 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                         ],
+                      ),
+                    ),
+                    Positioned(
+                      left: 12,
+                      top: 398,
+                      child: _AutoLoginCheck(
+                        value: _remember,
+                        onChanged: (value) => setState(() => _remember = value),
                       ),
                     ),
                     Positioned(
@@ -2093,3 +2108,57 @@ class _LoginCodeDialogState extends State<_LoginCodeDialog> {
     );
   }
 }
+
+/// 로그인 화면의 '자동 로그인' 체크박스. 켜면 앱을 다시 켜도 30일 동안 로그인이 유지된다.
+class _AutoLoginCheck extends StatelessWidget {
+  const _AutoLoginCheck({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: value,
+    label: '자동 로그인',
+    excludeSemantics: true,
+    child: InkWell(
+      key: const Key('autoLoginCheck'),
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 12, 10, 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: value ? JhyColors.purple : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: value ? JhyColors.purple : context.jhy.authBorder,
+                  width: 1.6,
+                ),
+              ),
+              child: value
+                  ? const Icon(Icons.check, size: 15, color: Colors.white)
+                  : null,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '자동 로그인',
+              style: TextStyle(
+                color: value ? context.jhy.text : context.jhy.secondaryText,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+

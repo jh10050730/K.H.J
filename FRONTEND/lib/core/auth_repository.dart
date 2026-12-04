@@ -35,14 +35,19 @@ class LoginStart {
 abstract class AuthRepository {
   /// 로그인. 관리자는 세션 대신 [LoginStart.codeRequired]를 돌려준다.
   /// [codeEmailIndex]를 주면 그 순번의 이메일로 인증번호를 보낸다.
+  /// [remember]면 자동 로그인(서버 세션 30일).
   Future<LoginStart> login(
     String email,
     String password, {
     int? codeEmailIndex,
+    bool remember = false,
   });
 
   /// 관리자 로그인 2단계: 이메일로 받은 인증번호 확인.
-  Future<void> verifyLoginCode(String email, String code);
+  Future<void> verifyLoginCode(String email, String code, {bool remember = false});
+
+  /// 서버에 묻지 않고 이 기기의 로그인 쿠키만 지운다(자동 로그인을 끈 채 앱을 다시 켰을 때).
+  Future<void> forgetLocalSession();
   Future<UserProfile> me();
   Future<void> logout();
   Future<UserProfile> updateProfile({
@@ -82,6 +87,7 @@ class ApiAuthRepository implements AuthRepository {
     String email,
     String password, {
     int? codeEmailIndex,
+    bool remember = false,
   }) async => LoginStart.fromJson(
     await api.post<Object?>(
       '/api/v1/users/login',
@@ -89,17 +95,25 @@ class ApiAuthRepository implements AuthRepository {
         'email': email,
         'password': password,
         'code_email_index': ?codeEmailIndex,
+        'remember': remember,
       },
     ),
   );
 
   @override
-  Future<void> verifyLoginCode(String email, String code) async {
+  Future<void> verifyLoginCode(
+    String email,
+    String code, {
+    bool remember = false,
+  }) async {
     await api.post<Object?>(
       '/api/v1/users/login/verify',
-      body: {'email': email, 'code': code},
+      body: {'email': email, 'code': code, 'remember': remember},
     );
   }
+
+  @override
+  Future<void> forgetLocalSession() => api.clearCookies();
 
   @override
   Future<UserProfile> me() async => UserProfile.fromJson(
