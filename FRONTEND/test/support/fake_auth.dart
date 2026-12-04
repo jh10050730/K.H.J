@@ -37,10 +37,26 @@ class FakeAuthRepository implements AuthRepository {
   bool loggedIn = false;
 
   @override
-  Future<void> login(String email, String password) async {
+  /// true면 관리자처럼 로그인 2단계(이메일 인증번호)를 요구한다.
+  bool requireLoginCode = false;
+  String loginCode = '123456';
+
+  @override
+  Future<bool> login(String email, String password) async {
     calls.add('login:$email');
     final error = loginError;
     if (error != null) throw error;
+    if (requireLoginCode) return true;
+    loggedIn = true;
+    return false;
+  }
+
+  @override
+  Future<void> verifyLoginCode(String email, String code) async {
+    calls.add('verifyLoginCode:$email:$code');
+    if (code != loginCode) {
+      throw const ApiException('인증번호가 올바르지 않습니다. 다시 확인해 주세요.', status: 401);
+    }
     loggedIn = true;
   }
 

@@ -48,6 +48,16 @@ class _LoginScreenState extends State<LoginScreen> {
       _loading = false;
       _error = error;
     });
+    // 관리자는 이메일로 받은 인증번호까지 확인해야 로그인된다.
+    final codeEmail = session.pendingCodeEmail;
+    if (error == null && codeEmail != null) {
+      final done = await showJhyDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _LoginCodeDialog(email: codeEmail),
+      );
+      if (done != true) session.cancelLoginCode();
+    }
   }
 
   @override
@@ -1926,5 +1936,106 @@ class _GenderOption extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// 관리자 로그인 2단계: 이메일로 보낸 6자리 인증번호를 입력받는다.
+class _LoginCodeDialog extends StatefulWidget {
+  const _LoginCodeDialog({required this.email});
+
+  final String email;
+
+  @override
+  State<_LoginCodeDialog> createState() => _LoginCodeDialogState();
+}
+
+class _LoginCodeDialogState extends State<_LoginCodeDialog> {
+  final _code = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    if (_code.text.trim().isEmpty) {
+      setState(() => _error = '인증번호를 입력해 주세요.');
+      return;
+    }
+    final session = AppScope.of(context).session;
+    final navigator = Navigator.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await session.verifyLoginCode(_code.text);
+    if (!mounted) return;
+    if (error == null) {
+      navigator.pop(true);
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    backgroundColor: context.jhy.surface,
+    title: const Text('관리자 로그인 인증'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${widget.email}(으)로 보낸 6자리 인증번호를 입력해 주세요. '
+          '5분 동안 쓸 수 있어요.',
+          style: TextStyle(color: context.jhy.secondaryText, fontSize: 14),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          key: const Key('loginCode'),
+          controller: _code,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          onSubmitted: (_) => _submit(),
+          decoration: const InputDecoration(
+            hintText: '인증번호 6자리',
+            counterText: '',
+          ),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              _error!,
+              key: const Key('loginCodeError'),
+              style: TextStyle(color: context.jhy.redText, fontSize: 12),
+            ),
+          ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+        child: const Text('취소'),
+      ),
+      TextButton(
+        key: const Key('loginCodeSubmit'),
+        onPressed: _busy ? null : _submit,
+        child: _busy
+            ? const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Text('확인'),
+      ),
+    ],
   );
 }

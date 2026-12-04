@@ -34,6 +34,9 @@ class MessageOnly(Strict):
 class LoginResult(Strict):
     message: str
     is_admin: bool
+    verification_required: bool = Field(
+        description="true면 관리자 2단계 로그인: 이메일로 보낸 인증번호를 POST /api/v1/users/login/verify로 확인해야 "
+                    "로그인(세션 쿠키)이 된다")
 
 
 class UserProfile(Strict):
@@ -173,6 +176,7 @@ RESPONSES: dict[tuple[str, str], object] = {
     ("POST", "/api/v1/check/email_code"): CodeCheckResult,
     ("POST", "/api/v1/users/signup"): Result,
     ("POST", "/api/v1/users/login"): LoginResult,
+    ("POST", "/api/v1/users/login/verify"): LoginResult,
     ("POST", "/api/v1/logout"): MessageOnly,
     ("POST", "/api/v1/forget/password"): Result,
     ("POST", "/api/v1/forget/check/email_code"): CodeCheckResult,

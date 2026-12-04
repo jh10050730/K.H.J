@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ["EMAIL_CODE_SECRET"] = "integration-test-secret-isolated-from-real-service"
 os.environ["AUTO_MIGRATE"] = "0"  # 테스트는 자기 DB를 쓴다(기본 엔진에 접속하지 않게).
+# 관리자 로그인 2단계(이메일 인증번호)는 tests/test_admin_login_code.py에서만 켠다.
+os.environ["ADMIN_LOGIN_EMAIL_CODE"] = "0"
 
 import models  # noqa: F401 -- register models or load environment
 from database.base import Base

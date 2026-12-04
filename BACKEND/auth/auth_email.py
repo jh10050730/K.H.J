@@ -16,7 +16,7 @@ from fastapi import HTTPException
 
 # Render 무료 플랜처럼 SMTP 포트(25·465·587)가 막힌 곳에서는 HTTPS(443)로 보낸다(Brevo API 또는 Gmail 중계).
 BREVO_URL = "https://api.brevo.com/v3/smtp/email"
-_PURPOSE_TEXT = {"signup": "회원가입", "reset": "비밀번호 찾기"}
+_PURPOSE_TEXT = {"signup": "회원가입", "reset": "비밀번호 찾기", "admin_login": "관리자 로그인"}
 _ACCENT = "#9443F9"
 
 

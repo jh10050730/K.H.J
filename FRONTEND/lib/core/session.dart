@@ -52,9 +52,20 @@ class Session extends ChangeNotifier {
   }
 
   /// 성공하면 null, 실패하면 화면에 보여 줄 메시지.
+  /// 관리자 로그인 2단계를 기다리는 이메일(인증번호를 보낸 주소). 없으면 null.
+  String? pendingCodeEmail;
+
+  /// 성공하면 null, 실패하면 화면에 보여 줄 메시지. 관리자는 null을 돌려주고
+  /// [pendingCodeEmail]을 채운다. 그 뒤 [verifyLoginCode]로 마무리한다.
   Future<String?> login(String email, String password) async {
+    final normalized = email.trim().toLowerCase();
+    pendingCodeEmail = null;
     try {
-      await auth.login(email.trim().toLowerCase(), password);
+      if (await auth.login(normalized, password)) {
+        pendingCodeEmail = normalized;
+        notifyListeners();
+        return null;
+      }
       await _loadProfile();
     } on ApiException catch (error) {
       user = null;
@@ -63,6 +74,28 @@ class Session extends ChangeNotifier {
     restoring = false;
     notifyListeners();
     return null;
+  }
+
+  /// 관리자 로그인 2단계. 성공하면 null, 실패하면 메시지.
+  Future<String?> verifyLoginCode(String code) async {
+    final email = pendingCodeEmail;
+    if (email == null) return '처음부터 다시 로그인해 주세요.';
+    try {
+      await auth.verifyLoginCode(email, code.trim());
+      await _loadProfile();
+    } on ApiException catch (error) {
+      user = null;
+      return error.message;
+    }
+    pendingCodeEmail = null;
+    restoring = false;
+    notifyListeners();
+    return null;
+  }
+
+  void cancelLoginCode() {
+    pendingCodeEmail = null;
+    notifyListeners();
   }
 
   /// 복원에 실패한 뒤 로딩 화면의 '다시 시도'.

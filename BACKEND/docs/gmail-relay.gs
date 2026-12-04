@@ -20,7 +20,7 @@
 var SENDER_NAME = 'K.H.J';
 var ACCENT = '#9443F9';
 var LIFETIME_MINUTES = 5;
-var PURPOSE_TEXT = {signup: '회원가입', reset: '비밀번호 찾기'};
+var PURPOSE_TEXT = {signup: '회원가입', reset: '비밀번호 찾기', admin_login: '관리자 로그인'};
 
 function buildMail(code, purpose) {
   var what = PURPOSE_TEXT[purpose] || '이메일 확인';
@@ -77,7 +77,7 @@ function doPost(e) {
       return reply(false, 'daily quota exceeded');
     }
     // purpose는 정해진 값만 쓴다(그 밖의 값은 '이메일 확인' 문구).
-    var purpose = data.purpose === 'reset' ? 'reset' : (data.purpose === 'signup' ? 'signup' : 'other');
+    var purpose = PURPOSE_TEXT.hasOwnProperty(data.purpose) ? data.purpose : 'other';
     var mail = buildMail(data.code, purpose);
     MailApp.sendEmail(data.to, mail.subject, mail.text, {name: SENDER_NAME, htmlBody: mail.html});
     return reply(true);

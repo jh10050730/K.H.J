@@ -10,7 +10,11 @@ String studentNumber({
 
 /// 로그인·가입·비밀번호·프로필처럼 계정에 관한 서버 기능.
 abstract class AuthRepository {
-  Future<void> login(String email, String password);
+  /// 로그인. 관리자처럼 이메일 인증번호가 더 필요하면 true(세션은 아직 없음).
+  Future<bool> login(String email, String password);
+
+  /// 관리자 로그인 2단계: 이메일로 받은 인증번호 확인.
+  Future<void> verifyLoginCode(String email, String code);
   Future<UserProfile> me();
   Future<void> logout();
   Future<UserProfile> updateProfile({
@@ -46,10 +50,19 @@ class ApiAuthRepository implements AuthRepository {
   final ApiClient api;
 
   @override
-  Future<void> login(String email, String password) async {
-    await api.post<Object?>(
+  Future<bool> login(String email, String password) async {
+    final result = await api.post<Object?>(
       '/api/v1/users/login',
       body: {'email': email, 'password': password},
+    );
+    return result is Map && result['verification_required'] == true;
+  }
+
+  @override
+  Future<void> verifyLoginCode(String email, String code) async {
+    await api.post<Object?>(
+      '/api/v1/users/login/verify',
+      body: {'email': email, 'code': code},
     );
   }
 
