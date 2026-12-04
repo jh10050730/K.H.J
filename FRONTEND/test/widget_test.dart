@@ -901,7 +901,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('adminSubmitNotice')));
       await tester.pumpAndSettle();
-      expect(admin.calls, ['createNotice:새 공지사항:관리자가 작성한 공지 본문입니다.:false']);
+      expect(admin.calls, ['createNotice:새 공지사항:관리자가 작성한 공지 본문입니다.:true']);
       expect(find.byKey(const Key('adminNoticeTitle')), findsNothing);
       expect(find.text('새 공지사항'), findsOneWidget);
       await closeApp(tester, app);

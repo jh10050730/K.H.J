@@ -47,7 +47,7 @@ class FakeAdminRepository implements AdminRepository {
   Future<void> createNotice({
     required String title,
     required String content,
-    bool pinned = false,
+    bool pinned = true,
   }) async {
     _check();
     calls.add('createNotice:$title:$content:$pinned');

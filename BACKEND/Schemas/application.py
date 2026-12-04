@@ -19,7 +19,8 @@ class ProfilePatch(BaseModel):
 class NoticeCreate(BaseModel):
     title: Title
     content: Content
-    pinned: bool = False
+    # 새 공지는 기본으로 홈 화면에 고정된다(앱 홈의 공지 띠). false로 보내면 목록에만 올라간다.
+    pinned: bool = True
 
 
 class NoticePatch(BaseModel):

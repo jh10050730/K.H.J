@@ -208,6 +208,9 @@ class _HomeScreenState extends State<HomeScreen> {
         final contentBottom = scale > 0
             ? (constraints.maxHeight - navClearance) / scale
             : designHeight;
+        // 공지 띠가 있으면 그 줄을 따로 두고 아래 내용을 내린다(아래 공간은 넉넉하다).
+        final notices = _homeNotices;
+        final shift = notices.isEmpty ? 0.0 : 46.0;
         final sheetTop = widget.adminMode
             ? 329.0
             : math.min(329.0, math.max(190.0, contentBottom - 322));
@@ -234,15 +237,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-                  if (_homeNotices.isNotEmpty)
+                  if (notices.isNotEmpty)
                     Positioned(
-                      left: 13,
-                      right: 13,
-                      top: 86,
-                      height: 28,
-                      child: _HomeNoticeBanner(notices: _homeNotices),
-                    )
-                  else
+                      left: 16,
+                      right: 16,
+                      top: 116,
+                      height: 38,
+                      child: _HomeNoticeBanner(notices: notices),
+                    ),
                   Positioned(
                     left: 17,
                     right: 17,
@@ -262,10 +264,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-                  const Positioned(
+                  Positioned(
                     left: 17,
-                    top: 121,
-                    child: Row(
+                    top: 121 + shift,
+                    child: const Row(
                       children: [
                         _Legend(color: JhyColors.green, label: '사용 가능'),
                         SizedBox(width: 16),
@@ -279,7 +281,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   Positioned(
                     left: 17,
-                    top: 153,
+                    top: 153 + shift,
                     width: 360,
                     height: 26,
                     child: Row(
@@ -327,7 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Positioned(
                     left: 0,
                     right: 0,
-                    top: 179,
+                    top: 179 + shift,
                     height: 430,
                     child: PageView.builder(
                       key: const Key('roomPager'),
@@ -1840,18 +1842,18 @@ class _HomeNoticeBanner extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: JhyColors.purple.withValues(alpha: .13),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(19),
         child: InkWell(
           key: const Key('homeNoticeBanner'),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(19),
           onTap: () => _open(context),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
               children: [
                 const Icon(
                   Icons.campaign_rounded,
-                  size: 16,
+                  size: 18,
                   color: JhyColors.purple,
                 ),
                 const SizedBox(width: 6),
@@ -1859,7 +1861,7 @@ class _HomeNoticeBanner extends StatelessWidget {
                   '공지',
                   style: TextStyle(
                     color: context.jhy.brandText,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1871,7 +1873,7 @@ class _HomeNoticeBanner extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: context.jhy.text,
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -1881,7 +1883,7 @@ class _HomeNoticeBanner extends StatelessWidget {
                     ' 외 $more건',
                     style: TextStyle(
                       color: context.jhy.secondaryText,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 Icon(

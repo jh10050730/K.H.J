@@ -6,10 +6,11 @@ import 'models.dart';
 /// 관리자 화면이 쓰는 서버 기능. 일반 사용자는 403, 세션이 없거나 만료되면 401.
 abstract class AdminRepository {
   Future<List<Notice>> notices();
+  /// 새 공지는 기본으로 홈 화면에 고정된다.
   Future<void> createNotice({
     required String title,
     required String content,
-    bool pinned = false,
+    bool pinned = true,
   });
   Future<void> deleteNotice(String id);
 
@@ -67,7 +68,7 @@ class ApiAdminRepository implements AdminRepository {
   Future<void> createNotice({
     required String title,
     required String content,
-    bool pinned = false,
+    bool pinned = true,
   }) async {
     await api.post<Object?>(
       '/api/v1/admin/notices',

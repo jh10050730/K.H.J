@@ -33,7 +33,8 @@ void main() {
     expect(find.byKey(const Key('homeNoticeBanner')), findsOneWidget);
     expect(find.text('세탁실 점검 안내'), findsOneWidget);
     expect(find.text('일반 공지'), findsNothing);
-    expect(find.byKey(const Key('homeSubtitle')), findsNothing);
+    // 안내 문구는 그대로 두고 공지 띠는 그 아래 줄에 따로 둔다.
+    expect(find.byKey(const Key('homeSubtitle')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('homeNoticeBanner')));
     await tester.pumpAndSettle();
@@ -74,7 +75,7 @@ void main() {
     await closeApp(tester, app);
   });
 
-  testWidgets('관리자는 글을 쓸 때 홈에 계속 고정할지 고를 수 있다', (tester) async {
+  testWidgets('새 공지는 기본으로 홈에 고정되고, 체크를 풀면 목록에만 올라간다', (tester) async {
     final admin = FakeAdminRepository();
     final app = await openApp(
       tester,
@@ -87,12 +88,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('adminNoticeTitle')), '점검');
     await tester.enterText(find.byKey(const Key('adminNoticeBody')), '내일 점검');
-    await tester.tap(find.byKey(const Key('adminNoticePinned')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('adminSubmitNotice')));
     await tester.pumpAndSettle();
     expect(admin.calls, contains('createNotice:점검:내일 점검:true'));
     expect(find.text('공지를 게시하고 홈 화면에 고정했어요.'), findsOneWidget);
+
+    // 체크를 풀고 올리면 고정하지 않는다.
+    await tester.tap(find.byKey(const Key('adminWriteButton')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('adminNoticeTitle')), '참고');
+    await tester.enterText(find.byKey(const Key('adminNoticeBody')), '읽어 보세요');
+    await tester.tap(find.byKey(const Key('adminNoticePinned')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('adminSubmitNotice')));
+    await tester.pumpAndSettle();
+    expect(admin.calls, contains('createNotice:참고:읽어 보세요:false'));
     await closeApp(tester, app);
   });
 

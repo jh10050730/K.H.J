@@ -838,8 +838,8 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
   final _title = TextEditingController();
   final _body = TextEditingController();
 
-  /// 새 공지가 올라와도 홈 화면에 계속 보이게 고정할지.
-  bool _pinned = false;
+  /// 홈 화면에 고정할지. 새 공지는 기본으로 고정한다(체크를 풀면 목록에만 올라간다).
+  bool _pinned = true;
   bool _busy = false;
 
   @override
@@ -1798,7 +1798,7 @@ Future<void> _showAdminErrorDialog(
   ),
 );
 
-/// 공지 작성 화면의 '홈 화면에 계속 고정' 체크(체크하지 않아도 최신 공지는 홈에 보인다).
+/// 공지 작성 화면의 '홈 화면에 고정' 체크. 처음부터 켜져 있다.
 class _PinCheck extends StatelessWidget {
   const _PinCheck({required this.value, required this.onChanged});
 
@@ -1808,7 +1808,7 @@ class _PinCheck extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     checked: value,
-    label: '홈 화면에 계속 고정',
+    label: '홈 화면에 고정',
     excludeSemantics: true,
     child: InkWell(
       key: const Key('adminNoticePinned'),
@@ -1837,7 +1837,7 @@ class _PinCheck extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '홈 화면에 계속 고정',
+                '홈 화면에 고정',
                 style: TextStyle(
                   color: value ? context.jhy.text : context.jhy.secondaryText,
                   fontSize: 14,

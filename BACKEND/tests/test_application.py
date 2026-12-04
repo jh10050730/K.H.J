@@ -33,7 +33,8 @@ def test_notice_crud_pinning_and_admin_authorization(client, users):
 def test_home_shows_only_pinned_notices_and_admin_can_toggle_pin(client, users):
     """홈 화면은 ?pinned=true로 고정 공지만 받고, 관리자는 PATCH로 고정을 켜고 끈다."""
     login(client, "admin@example.com")
-    plain = client.post("/api/v1/admin/notices", json={"title": "일반", "content": "본문"}).json()
+    plain = client.post("/api/v1/admin/notices",
+                        json={"title": "일반", "content": "본문", "pinned": False}).json()
     pinned = client.post("/api/v1/admin/notices",
                          json={"title": "홈 공지", "content": "본문", "pinned": True}).json()
     client.cookies.clear()
@@ -47,6 +48,13 @@ def test_home_shows_only_pinned_notices_and_admin_can_toggle_pin(client, users):
     assert client.patch("/api/v1/admin/notices/" + plain["id"], json={"pinned": True}).json()["pinned"] is True
     assert client.patch("/api/v1/admin/notices/" + pinned["id"], json={"pinned": False}).json()["pinned"] is False
     assert titles("/api/v1/notices?pinned=true") == ["일반"]
+
+
+def test_new_notice_is_pinned_to_home_by_default(client, users):
+    login(client, "admin@example.com")
+    created = client.post("/api/v1/admin/notices", json={"title": "새 공지", "content": "본문"}).json()
+    assert created["pinned"] is True
+    assert [n["title"] for n in client.get("/api/v1/notices?pinned=true").json()] == ["새 공지"]
 
 
 def test_inquiry_privacy_admin_filters_and_status(client, device, users):
