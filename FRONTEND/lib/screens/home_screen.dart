@@ -200,7 +200,6 @@ class _HomeScreenState extends State<HomeScreen> {
       child: DesignCanvas(
         minHeight: 808,
         // 짧은 화면은 예전처럼 전체를 줄여 한 화면에 담는다(아래 시트·메뉴가 있어 스크롤하지 않는다).
-        shrinkWhenShort: true,
         builder: (context, designHeight, scale) {
           final navClearance = widget.reserveBottomNav
               ? jhyNavClearance(context) - 8

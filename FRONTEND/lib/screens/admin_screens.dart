@@ -1875,12 +1875,8 @@ class _AdminCanvas extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ClipRect(
-    child: DesignCanvas(
-      shrinkWhenShort: true,
-      builder: (context, _, _) => child,
-    ),
-  );
+  Widget build(BuildContext context) =>
+      ClipRect(child: DesignCanvas(builder: (context, _, _) => child));
 }
 
 // 지금은 미리보기 플래그(showErrorOnStart)에서만 띄운다. 실제 통신 실패는

@@ -513,28 +513,35 @@ typedef DesignCanvasBuilder =
 ///   넓은 폰(412~)에서도 양옆이 비거나 잘리지 않는다. 태블릿·폴드처럼 아주 넓으면
 ///   [maxScale]까지만 키우고 가운데에 둔다.
 /// * 높이: 화면 비율대로 늘린다. [builder]가 받는 height(설계 단위)는 긴 폰일수록 크다.
-///   [minHeight]보다 짧은 화면은 [shrinkWhenShort]가 false면 세로로 스크롤하고,
-///   true면 예전처럼 전체를 줄여 한 화면에 담는다.
+///   [minHeight]보다 짧은 화면은 전체를 줄여 한 화면에 담는다(양옆이 조금 빈다).
 /// * 글자: 고정 좌표 화면이라 폰 글꼴 크기 설정이 커지면 글자가 겹친다. 캔버스 안에서는
 ///   크게 키우지 않는다(캔버스 자체가 폰 폭에 맞춰 커진다).
 class DesignCanvas extends StatelessWidget {
-  const DesignCanvas({
-    required this.builder,
-    super.key,
-    this.minHeight = 808,
-    this.shrinkWhenShort = false,
-  });
+  const DesignCanvas({required this.builder, super.key, this.minHeight = 808});
 
   static const double width = 393;
   static const double maxScale = 1.3;
 
+  /// 이만큼(설계 단위)까지 짧은 화면은 줄이지 않고 화면 높이를 그대로 쓴다.
+  /// 맨 아래는 홈 표시줄 자리라 조금 줄어도 내용이 겹치지 않는다.
+  static const double heightSlack = 16;
+
   final double minHeight;
-  final bool shrinkWhenShort;
   final DesignCanvasBuilder builder;
 
-  /// 화면 폭 [maxWidth]에서 설계 단위 1이 몇 논리 픽셀인지.
+  /// 화면 폭 [maxWidth]에서 설계 단위 1이 몇 논리 픽셀인지(높이가 넉넉할 때).
   static double scaleFor(double maxWidth) =>
       math.min(maxWidth / width, maxScale);
+
+  /// [size] 화면에서 쓰는 (배율, 설계 단위 높이).
+  static (double, double) layout(Size size, {double minHeight = 808}) {
+    final scale = scaleFor(size.width);
+    if (scale <= 0) return (0, minHeight);
+    final viewHeight = size.height / scale;
+    if (viewHeight >= minHeight - heightSlack) return (scale, viewHeight);
+    // 짧은 화면: 한 화면에 다 담도록 높이 기준으로 줄인다.
+    return (size.height / minHeight, minHeight);
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -542,40 +549,29 @@ class DesignCanvas extends StatelessWidget {
       if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
         return const SizedBox.shrink();
       }
-      var scale = scaleFor(constraints.maxWidth);
+      final (scale, height) = layout(constraints.biggest, minHeight: minHeight);
       if (scale <= 0) return const SizedBox.shrink();
-      final viewHeight = constraints.maxHeight / scale;
-      // 거의 맞는 화면(16 단위 이내로 짧음)은 스크롤 없이 화면 높이를 그대로 쓴다.
-      // 맨 아래는 홈 표시줄 자리라 조금 줄어도 내용이 겹치지 않는다.
-      final short = viewHeight < minHeight - 16;
-      var height = short ? minHeight : viewHeight;
-      if (short && shrinkWhenShort) {
-        // 한 화면에 다 담도록 높이 기준으로 줄인다(양옆이 조금 빈다).
-        scale = constraints.maxHeight / minHeight;
-        height = minHeight;
-      }
-      Widget canvas = SizedBox(
-        width: width * scale,
-        height: height * scale,
-        child: FittedBox(
-          fit: BoxFit.fill,
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: width,
-            height: height,
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.0,
-              child: Builder(
-                builder: (context) => builder(context, height, scale),
+      return Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          width: width * scale,
+          height: height * scale,
+          child: FittedBox(
+            fit: BoxFit.fill,
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.0,
+                child: Builder(
+                  builder: (context) => builder(context, height, scale),
+                ),
               ),
             ),
           ),
         ),
       );
-      if (short && !shrinkWhenShort) {
-        canvas = SingleChildScrollView(child: canvas);
-      }
-      return Align(alignment: Alignment.topCenter, child: canvas);
     },
   );
 }

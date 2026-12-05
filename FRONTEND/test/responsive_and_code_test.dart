@@ -66,14 +66,15 @@ void main() {
       await setPhone(tester, size);
       final app = await openApp(tester, loggedOut: true);
       expect(tester.takeException(), isNull);
-      final scale = DesignCanvas.scaleFor(size.width);
+      final (scale, _) = DesignCanvas.layout(size, minHeight: 852);
       final button = tester.getRect(find.byKey(const Key('loginButton')));
       // 디자인의 로그인 버튼(폭 349, 왼쪽 22)이 폰 폭에 비례해 놓인다.
       expect(button.width, closeTo(349 * scale, 1.5));
       final left = (size.width - DesignCanvas.width * scale) / 2;
       expect(button.left, closeTo(left + 22 * scale, 1.5));
-      // 버튼이 화면 안에 있다(짧은 화면은 스크롤로 닿는다).
+      // 버튼이 화면 안에 있다(짧은 화면은 전체를 줄여 담는다).
       expect(button.right, lessThanOrEqualTo(size.width));
+      expect(button.bottom, lessThanOrEqualTo(size.height));
       await closeApp(tester, app);
     });
 
@@ -87,7 +88,7 @@ void main() {
       if (size.width <= 430) {
         // 폰에서는 양옆 여백 없이 꽉 찬다: 제목 왼쪽 16 단위가 폭에 비례한다.
         final scale = DesignCanvas.scaleFor(size.width);
-        if (size.height / scale >= 808 - 16) {
+        if (size.height / scale >= 808 - DesignCanvas.heightSlack) {
           expect(title.left, closeTo(16 * scale, 1.5));
         }
       }
