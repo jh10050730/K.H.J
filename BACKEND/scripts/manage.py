@@ -1,6 +1,7 @@
 """Register a dryer, issue its device key, or create an account in the backend database.
 
     python scripts/manage.py add-device <device_id> "<name>"
+    python scripts/manage.py add-layout [--dry-run]   (실제 세탁실 건조기 배치를 키 없이 한 번에 등록)
     python scripts/manage.py rotate-key <device_id>
     python scripts/manage.py add-user <email> "<name>" <number> [--gender male|female]
 
@@ -31,6 +32,7 @@ from models.state import State
 from models.users import Users
 from Schemas.fields import DeviceID, Gender, Name, Password, StudentNumber
 from services.common import utcnow
+from services.dryer_layout import DRYERS
 from services.device_keys import issue_device_key
 
 
@@ -71,6 +73,34 @@ def add_device(parser, args):
         db.add(State(device_id=registration.device_id, state="not_used", updated_at=utcnow()))
     print("Device registered.")
     print_key(registration.device_id, key)
+
+
+def add_layout(args):
+    """services/dryer_layout.py의 건조기를 모두 등록한다. 이미 있는 장치는 건너뛴다.
+    키는 발급하지 않는다(ESP32를 연결할 때 rotate-key로 발급). 키가 없으면 상태를 보낼 수 없다."""
+    added = skipped = 0
+    with SessionLocal.begin() as db:
+        existing_ids = set(db.scalars(select(Devices.device_id)))
+        existing_names = set(db.scalars(select(Devices.device_name)))
+        for spot in DRYERS:
+            if spot.device_id in existing_ids:
+                skipped += 1
+                continue
+            if spot.name in existing_names:
+                raise SystemExit(f"Another device already uses the name {spot.name}.")
+            print(f"{'(dry run) ' if args.dry_run else ''}add {spot.device_id}  {spot.name}")
+            added += 1
+            if args.dry_run:
+                continue
+            db.add(Devices(device_id=spot.device_id, device_name=spot.name))
+            db.flush()
+            db.add(State(device_id=spot.device_id, state="not_used", updated_at=utcnow()))
+        if args.dry_run:
+            db.rollback()
+    verb = "would add" if args.dry_run else "added"
+    print(f"Layout: {verb} {added}, already registered {skipped}, total {len(DRYERS)} dryers.")
+    if added and not args.dry_run:
+        print("No keys were issued. When connecting an ESP32: python scripts/manage.py rotate-key <device_id>")
 
 
 def rotate_key(args):
@@ -119,6 +149,8 @@ def main():
     device = actions.add_parser("add-device", help="register a dryer and print its key")
     device.add_argument("device_id")
     device.add_argument("name")
+    layout = actions.add_parser("add-layout", help="register every dryer in services/dryer_layout.py (no keys)")
+    layout.add_argument("--dry-run", action="store_true", help="only print what would be added")
     rotate = actions.add_parser("rotate-key", help="issue a new key for a dryer")
     rotate.add_argument("device_id")
     user = actions.add_parser("add-user", help="create an account (e.g. the first admin)")
@@ -131,6 +163,8 @@ def main():
         add_device(parser, args)
     elif args.action == "add-user":
         add_user(parser, args)
+    elif args.action == "add-layout":
+        add_layout(args)
     else:
         rotate_key(args)
 

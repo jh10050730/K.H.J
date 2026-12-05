@@ -158,3 +158,41 @@ def test_manage_script_creates_an_account_that_can_log_in(tmp_path, client):
         row = connection.execute(select(Users.password_hash, Users.email)).one()
     assert row.email == "boss@example.com"
     assert PasswordHash.recommended().verify("AdminPass-123", row.password_hash)
+
+
+def test_manage_script_registers_the_dryer_layout_without_keys(tmp_path):
+    """add-layout은 배치도의 건조기 26대(1세탁실 12, 2세탁실 14)를 키 없이 등록하고, 다시 실행해도 그대로다."""
+    from services.dryer_layout import DRYERS
+    assert len(DRYERS) == 26
+    assert sum(d.room == 1 for d in DRYERS) == 12 and sum(d.room == 2 for d in DRYERS) == 14
+    assert len({d.device_id for d in DRYERS}) == 26 and len({d.name for d in DRYERS}) == 26
+    assert all(len(d.device_id) <= 24 and len(d.name) <= 24 for d in DRYERS)
+    assert DRYERS[0].device_id == "r1-left-1f-01" and DRYERS[0].name == "1세탁실 왼쪽 1층 1번"
+
+    root = Path(__file__).resolve().parents[1]
+    url = "sqlite:///" + (tmp_path / "layout.db").as_posix()
+    setup = ("import sys; sys.path.insert(0, sys.argv[1]); import models; from sqlalchemy import create_engine; "
+             "from database.base import Base; Base.metadata.create_all(create_engine(sys.argv[2]))")
+    env = {"DATABASE_URL": url, "JHY_ENV_FILE": str(tmp_path / "none.env"), "SYSTEMROOT": r"C:\Windows", "PATH": "",
+           "PYTHONIOENCODING": "utf-8"}
+    subprocess.run([sys.executable, "-c", setup, str(root), url], check=True, env=env, cwd=tmp_path)
+
+    def manage(*args):
+        return subprocess.run([sys.executable, str(root / "scripts" / "manage.py"), *args],
+                              capture_output=True, text=True, encoding="utf-8", env=env, cwd=tmp_path)
+
+    dry = manage("add-layout", "--dry-run")
+    assert dry.returncode == 0, dry.stderr
+    assert "would add 26" in dry.stdout
+    first = manage("add-layout")
+    assert first.returncode == 0, first.stderr
+    assert "added 26, already registered 0" in first.stdout
+    again = manage("add-layout")
+    assert "added 0, already registered 26" in again.stdout
+
+    from sqlalchemy import create_engine, text
+    with create_engine(url).connect() as connection:
+        rows = connection.execute(text("SELECT device_id, device_key_hash FROM devices")).all()
+        states = connection.execute(text("SELECT count(*) FROM state WHERE state = 'not_used'")).scalar()
+    assert len(rows) == 26 and all(key is None for _, key in rows)  # 키는 ESP32 연결 때 발급
+    assert states == 26
