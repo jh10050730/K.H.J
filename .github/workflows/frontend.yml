@@ -35,7 +35,9 @@ jobs:
         run: flutter test
       - name: Phone screenshots
         if: always()
-        run: flutter test test_screens --update-goldens
+        run: |
+          cp "$(dirname "$(dirname "$(which flutter)")")/bin/cache/artifacts/material_fonts/materialicons-regular.otf" test_screens/ || true
+          flutter test test_screens --update-goldens
       - uses: actions/upload-artifact@v4
         if: always()
         with:

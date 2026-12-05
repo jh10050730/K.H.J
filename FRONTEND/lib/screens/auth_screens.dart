@@ -78,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
       resizeToAvoidBottomInset: false,
       body: DesignCanvas(
         minHeight: 852,
-        builder: (context, _, _) => Form(
+        builder: (context, canvasHeight, _) => Form(
           key: _formKey,
           child: Stack(
             children: [
@@ -165,8 +165,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       builder: (_) => const ForgotPasswordScreen(),
                     ),
                   ),
+                  // 왼쪽 '자동 로그인' 줄(높이 44)과 글자 높이를 맞춘다.
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.only(top: 12),
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(48, 44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: Text.rich(
                     TextSpan(
@@ -191,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Positioned(
                 left: 0,
                 right: 0,
-                top: 726,
+                top: canvasHeight - 126,
                 child: Center(
                   child: TextButton(
                     key: const Key('openSignup'),
@@ -224,7 +227,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               Positioned(
                 left: 22,
-                top: 763,
+                top: canvasHeight - 89,
                 width: 349,
                 height: 57,
                 child: PressableScale(
@@ -532,7 +535,7 @@ class _SignupScreenState extends State<SignupScreen> {
       resizeToAvoidBottomInset: false,
       body: DesignCanvas(
         minHeight: 852,
-        builder: (context, _, _) => Stack(
+        builder: (context, canvasHeight, _) => Stack(
           children: [
             const FigmaStatusBar(),
             Positioned(
@@ -621,7 +624,7 @@ class _SignupScreenState extends State<SignupScreen> {
             Positioned(
               left: 0,
               right: 0,
-              top: 725,
+              top: canvasHeight - 127,
               child: Center(
                 child: TextButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -648,7 +651,7 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
             Positioned(
               left: 22,
-              top: 763,
+              top: canvasHeight - 89,
               width: 349,
               height: 57,
               child: PressableScale(
@@ -1571,7 +1574,7 @@ class _FixedAuthFlow extends StatelessWidget {
     resizeToAvoidBottomInset: false,
     body: DesignCanvas(
       minHeight: 852,
-      builder: (context, _, _) => Stack(
+      builder: (context, canvasHeight, _) => Stack(
         children: [
           const FigmaStatusBar(),
           Positioned(
@@ -1656,7 +1659,7 @@ class _FixedAuthFlow extends StatelessWidget {
             Positioned(
               left: 0,
               right: 0,
-              top: 725,
+              top: canvasHeight - 127,
               child: Center(
                 child: TextButton(
                   onPressed: onLogin,
@@ -1683,7 +1686,7 @@ class _FixedAuthFlow extends StatelessWidget {
             ),
           Positioned(
             left: 22,
-            top: 763,
+            top: canvasHeight - 89,
             width: 349,
             height: 57,
             child: FilledButton(

@@ -38,14 +38,10 @@ void main() {
       'assets/fonts/Pretendard-Bold.otf',
     ]);
     await _loadFont('NotoSansKR', ['assets/fonts/NotoSansKR-Bold.otf']);
-    final root =
-        Platform.environment['FLUTTER_ROOT'] ??
-        File(
-          Platform.resolvedExecutable,
-        ).parent.parent.parent.parent.parent.parent.path;
-    final icons = File(
-      '$root/bin/cache/artifacts/material_fonts/materialicons-regular.otf',
-    );
+    // 기본 글꼴(Roboto) 자리에도 한글이 나오도록 앱 글꼴을 넣는다(폰은 시스템 글꼴로 대신 그린다).
+    await _loadFont('Roboto', ['assets/fonts/Pretendard-Medium.otf']);
+    // 워크플로가 Flutter SDK의 아이콘 글꼴을 이 폴더에 복사해 둔다.
+    final icons = File('test_screens/materialicons-regular.otf');
     if (icons.existsSync()) await _loadFont('MaterialIcons', [icons.path]);
   });
 
