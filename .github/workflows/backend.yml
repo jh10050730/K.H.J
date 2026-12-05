@@ -33,4 +33,12 @@ jobs:
         working-directory: BACKEND
         run: python -m pytest -q
       - name: Mark as deployable
-        run: git push --force origin HEAD:refs/heads/deploy-backend
+        # 배포 브랜치에 VERSION(main 커밋 번호)을 넣는다. 서버는 이 파일로 새 버전을 알아채고,
+        # /health의 version으로 밖에서도 배포된 버전을 확인할 수 있다.
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "$GITHUB_SHA" > BACKEND/VERSION
+          git add -f BACKEND/VERSION
+          git commit -q -m "deploy: $GITHUB_SHA"
+          git push --force origin HEAD:refs/heads/deploy-backend

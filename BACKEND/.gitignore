@@ -6,3 +6,6 @@
 __pycache__/
 .test/
 *.pyc
+
+# 배포 버전(GitHub Actions가 deploy-backend 브랜치에만 넣는다)
+VERSION

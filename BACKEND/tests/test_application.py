@@ -155,6 +155,7 @@ def test_database_error_is_sanitized(client):
 
 def test_health_info_and_empty_lists(client):
     assert client.get("/health").json()["status"] == "ok"
+    assert client.get("/health").json()["version"]  # 배포 서버는 커밋 번호, 로컬은 dev
     assert client.get("/api/v1/info").json()["poll_interval_seconds"] == 5
     assert client.get("/api/v1/notices").json() == []
     assert client.get("/api/v1/devices").json() == []

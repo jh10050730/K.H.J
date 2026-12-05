@@ -168,6 +168,7 @@ class AppInfo(Strict):
 
 class Health(Strict):
     status: str
+    version: str = Field(description="배포된 main 커밋 번호(로컬 실행은 dev)")
 
 
 # (메서드, 경로) → 200 응답 형식

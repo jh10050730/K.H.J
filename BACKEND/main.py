@@ -1,3 +1,4 @@
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -66,9 +67,14 @@ def main_page():
     return "Hello! This is the main page of Team-J.H.Y!"
 
 
+# 배포된 코드의 main 커밋 번호. GitHub Actions가 deploy-backend 브랜치에 VERSION 파일로 넣는다.
+_VERSION_FILE = Path(__file__).resolve().parent / "VERSION"
+VERSION = _VERSION_FILE.read_text(encoding="utf-8").strip() if _VERSION_FILE.exists() else "dev"
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "version": VERSION}
 
 
 group_routes(app)  # 앱 자체 라우트(/, /health)
