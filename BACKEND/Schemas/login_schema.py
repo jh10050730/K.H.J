@@ -1,4 +1,6 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from Schemas.email_code_schema import strip_code_spaces
 
 #로그인 스키마
 class loginData(BaseModel):
@@ -25,3 +27,5 @@ class LoginCodeData(BaseModel):
     email: EmailStr
     code: str = Field(min_length=1, max_length=16)
     remember: bool = False
+
+    _strip_code = field_validator("code", mode="before")(strip_code_spaces)

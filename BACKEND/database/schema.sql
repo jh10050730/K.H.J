@@ -52,6 +52,8 @@ CREATE TABLE notice (
 	title VARCHAR(200) NOT NULL,
 	content TEXT NOT NULL,
 	pinned BOOL NOT NULL,
+	image_type VARCHAR(32),
+	image MEDIUMBLOB,
 	created_at DATETIME(6) NOT NULL,
 	updated_at DATETIME(6) NOT NULL,
 	PRIMARY KEY (id),

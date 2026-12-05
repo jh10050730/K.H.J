@@ -108,7 +108,11 @@ class _MainShellState extends State<MainShell> {
       child: Scaffold(
         body: LayoutBuilder(
           builder: (context, constraints) {
-            final canvasWidth = constraints.maxWidth.clamp(0.0, 393.0);
+            // 폰 폭 전체를 쓴다. 태블릿처럼 아주 넓으면 가운데에 폰 폭만큼만 쓴다.
+            final canvasWidth = constraints.maxWidth.clamp(
+              0.0,
+              DesignCanvas.width * DesignCanvas.maxScale,
+            );
             return Center(
               child: SizedBox(
                 width: canvasWidth,

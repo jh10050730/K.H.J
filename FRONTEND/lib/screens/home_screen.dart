@@ -52,11 +52,12 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _rooms = ['남자 세탁실 1', '남자 세탁실 2', '여자 세탁실'];
 
   /// 화면에 보여 줄 세탁실 번호(페이지 순서).
-  List<int> get _visibleRooms => switch (widget.adminMode ? null : widget.gender) {
-    Gender.male => const [0, 1],
-    Gender.female => const [2],
-    null => const [0, 1, 2],
-  };
+  List<int> get _visibleRooms =>
+      switch (widget.adminMode ? null : widget.gender) {
+        Gender.male => const [0, 1],
+        Gender.female => const [2],
+        null => const [0, 1, 2],
+      };
 
   /// 지도 배치는 사용자 화면과 같다(서버 건조기 대응표도 같은 방 번호를 쓴다).
   int _mapRoomFor(int room) => room;
@@ -195,231 +196,217 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildMap(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final designHeight = math.max(808.0, constraints.maxHeight);
-        final scale = math.min(
-          constraints.maxWidth / 393,
-          constraints.maxHeight / designHeight,
-        );
-        final navClearance = widget.reserveBottomNav
-            ? jhyNavClearance(context) - 8
-            : 0.0;
-        final contentBottom = scale > 0
-            ? (constraints.maxHeight - navClearance) / scale
-            : designHeight;
-        // 공지 띠가 있으면 맨 위에 두고 제목부터 아래 내용을 내린다(아래 공간은 넉넉하다).
-        final notices = _homeNotices;
-        final shift = notices.isEmpty ? 0.0 : 46.0;
-        final sheetTop = widget.adminMode
-            ? 329.0
-            : math.min(329.0, math.max(190.0, contentBottom - 322));
-        return ClipRect(
-          child: FittedBox(
-            alignment: Alignment.topCenter,
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-              width: 393,
-              height: designHeight,
-              child: Stack(
-                children: [
-                  ScreenHeader(openDrawer: widget.openDrawer),
-                  // 공지 띠는 맨 위(제목 위)에 두어 '건조기 현황' 흐름을 끊지 않는다.
-                  if (notices.isNotEmpty)
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      top: 56,
-                      height: 38,
-                      child: _HomeNoticeBanner(notices: notices),
-                    ),
-                  Positioned(
-                    left: 16,
-                    top: 58 + shift,
-                    child: const Text(
-                      '건조기 현황',
-                      style: TextStyle(
-                        fontSize: 24,
-                        height: 1.2,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.7,
-                      ),
-                    ),
+    return ClipRect(
+      child: DesignCanvas(
+        minHeight: 808,
+        // 짧은 화면은 예전처럼 전체를 줄여 한 화면에 담는다(아래 시트·메뉴가 있어 스크롤하지 않는다).
+        shrinkWhenShort: true,
+        builder: (context, designHeight, scale) {
+          final navClearance = widget.reserveBottomNav
+              ? jhyNavClearance(context) - 8
+              : 0.0;
+          // 아래 메뉴에 가리지 않는 내용의 끝(설계 단위).
+          final contentBottom = designHeight - navClearance / scale;
+          // 공지 띠가 있으면 맨 위에 두고 제목부터 아래 내용을 내린다(아래 공간은 넉넉하다).
+          final notices = _homeNotices;
+          final shift = notices.isEmpty ? 0.0 : 46.0;
+          final sheetTop = widget.adminMode
+              ? 329.0
+              : math.min(329.0, math.max(190.0, contentBottom - 322));
+          return Stack(
+            children: [
+              ScreenHeader(openDrawer: widget.openDrawer),
+              // 공지 띠는 맨 위(제목 위)에 두어 '건조기 현황' 흐름을 끊지 않는다.
+              if (notices.isNotEmpty)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  top: 56,
+                  height: 38,
+                  child: _HomeNoticeBanner(notices: notices),
+                ),
+              Positioned(
+                left: 16,
+                top: 58 + shift,
+                child: const Text(
+                  '건조기 현황',
+                  style: TextStyle(
+                    fontSize: 24,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -.7,
                   ),
-                  Positioned(
-                    left: 17,
-                    right: 17,
-                    top: 91 + shift,
-                    child: Text(
-                      widget.userState?.loadError ??
-                          (widget.userState?.loading ?? false
-                              ? '건조기 상태를 불러오는 중이에요…'
-                              : '사용 가능한 세탁기를 확인하고 이용해보세요.'),
-                      key: const Key('homeSubtitle'),
-                      style: TextStyle(
-                        color: widget.userState?.loadError != null
-                            ? context.jhy.redText
-                            : context.jhy.secondaryText,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
+                ),
+              ),
+              Positioned(
+                left: 17,
+                right: 17,
+                top: 91 + shift,
+                child: Text(
+                  widget.userState?.loadError ??
+                      (widget.userState?.loading ?? false
+                          ? '건조기 상태를 불러오는 중이에요…'
+                          : '사용 가능한 세탁기를 확인하고 이용해보세요.'),
+                  key: const Key('homeSubtitle'),
+                  style: TextStyle(
+                    color: widget.userState?.loadError != null
+                        ? context.jhy.redText
+                        : context.jhy.secondaryText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
                   ),
-                  Positioned(
-                    left: 17,
-                    top: 121 + shift,
-                    child: const Row(
-                      children: [
-                        _Legend(color: JhyColors.green, label: '사용 가능'),
-                        SizedBox(width: 16),
-                        _Legend(color: JhyColors.cyan, label: '사용 중'),
-                        SizedBox(width: 16),
-                        _Legend(color: JhyColors.red, label: '사용 불가'),
-                        SizedBox(width: 16),
-                        _Legend(color: JhyColors.purple, label: '세탁기'),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    left: 17,
-                    top: 153 + shift,
-                    width: 360,
-                    height: 26,
-                    child: Row(
-                      children: [
-                        for (final index in _visibleRooms)
-                        SizedBox(
-                          width: 360 / _visibleRooms.length,
-                          child: InkWell(
-                            key: Key('roomTab$index'),
-                            overlayColor: const WidgetStatePropertyAll(
-                              Colors.transparent,
-                            ),
-                            onTap: () => _selectRoom(index),
-                            child: Stack(
-                              alignment: Alignment.topCenter,
-                              children: [
-                                Text(
-                                  _rooms[index],
-                                  style: TextStyle(
-                                    color: _room == index
-                                        ? context.jhy.emphasis
-                                        : context.jhy.subtle,
-                                    fontSize: _room == index ? 16 : 14,
-                                    fontWeight: _room == index
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
+                ),
+              ),
+              Positioned(
+                left: 17,
+                top: 121 + shift,
+                child: const Row(
+                  children: [
+                    _Legend(color: JhyColors.green, label: '사용 가능'),
+                    SizedBox(width: 16),
+                    _Legend(color: JhyColors.cyan, label: '사용 중'),
+                    SizedBox(width: 16),
+                    _Legend(color: JhyColors.red, label: '사용 불가'),
+                    SizedBox(width: 16),
+                    _Legend(color: JhyColors.purple, label: '세탁기'),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: 17,
+                top: 153 + shift,
+                width: 360,
+                height: 26,
+                child: Row(
+                  children: [
+                    for (final index in _visibleRooms)
+                      SizedBox(
+                        width: 360 / _visibleRooms.length,
+                        child: InkWell(
+                          key: Key('roomTab$index'),
+                          overlayColor: const WidgetStatePropertyAll(
+                            Colors.transparent,
+                          ),
+                          onTap: () => _selectRoom(index),
+                          child: Stack(
+                            alignment: Alignment.topCenter,
+                            children: [
+                              Text(
+                                _rooms[index],
+                                style: TextStyle(
+                                  color: _room == index
+                                      ? context.jhy.emphasis
+                                      : context.jhy.subtle,
+                                  fontSize: _room == index ? 16 : 14,
+                                  fontWeight: _room == index
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                              if (_room == index)
+                                Positioned(
+                                  bottom: 0,
+                                  width: 84,
+                                  height: 2,
+                                  child: ColoredBox(
+                                    color: context.jhy.emphasis,
                                   ),
                                 ),
-                                if (_room == index)
-                                  Positioned(
-                                    bottom: 0,
-                                    width: 84,
-                                    height: 2,
-                                    child: ColoredBox(
-                                      color: context.jhy.emphasis,
-                                    ),
-                                  ),
-                              ],
-                            ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 179 + shift,
-                    height: 430,
-                    child: PageView.builder(
-                      key: const Key('roomPager'),
-                      controller: _roomController,
-                      itemCount: _visibleRooms.length,
-                      onPageChanged: _onRoomChanged,
-                      itemBuilder: (context, page) {
-                        final room = _visibleRooms[page];
-                        final mapRoom = _mapRoomFor(room);
-                        return _LaundryMap(
-                          room: mapRoom,
-                          secondFloor: _secondFloors[room],
-                          onFloorChanged: (second) => setState(() {
-                            _secondFloors[room] = second;
-                            _selectedMachine = null;
-                          }),
-                          adminMode: widget.adminMode,
-                          stateOf: (machine) => _stateFor(room, machine),
-                          selectedMachine: room == _room
-                              ? _selectedMachine
-                              : null,
-                          onSelected: (machine) => setState(() {
-                            _selectedMachine = machine;
-                          }),
-                        );
-                      },
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      ignoring: _selectedMachine == null,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _selectedMachine = null),
-                        child: AnimatedOpacity(
-                          opacity: _selectedMachine == null ? 0 : 1,
-                          duration: jhyMotion(context, 220),
-                          curve: Curves.easeOutCubic,
-                          child: const ColoredBox(color: Color(0x24000000)),
-                        ),
                       ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: sheetTop,
-                    bottom: 0,
-                    child: AnimatedSwitcher(
-                      duration: jhyMotion(context, 280),
-                      reverseDuration: jhyMotion(context, 220),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween(
-                            begin: const Offset(0, .085),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
-                        ),
-                      ),
-                      // 사라지는 시트는 _selectedMachine이 이미 null이라 눌리면 안 된다.
-                      layoutBuilder: (current, previous) => Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          for (final child in previous)
-                            IgnorePointer(child: child),
-                          ?current,
-                        ],
-                      ),
-                      child: _selectedMachine == null
-                          ? const SizedBox.shrink(key: ValueKey('noDetail'))
-                          : KeyedSubtree(
-                              key: ValueKey('detail$_room:$_selectedMachine'),
-                              child: _buildDetail(
-                                context,
-                                designHeight - contentBottom,
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ),
-        );
-      },
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 179 + shift,
+                height: 430,
+                child: PageView.builder(
+                  key: const Key('roomPager'),
+                  controller: _roomController,
+                  itemCount: _visibleRooms.length,
+                  onPageChanged: _onRoomChanged,
+                  itemBuilder: (context, page) {
+                    final room = _visibleRooms[page];
+                    final mapRoom = _mapRoomFor(room);
+                    return _LaundryMap(
+                      room: mapRoom,
+                      secondFloor: _secondFloors[room],
+                      onFloorChanged: (second) => setState(() {
+                        _secondFloors[room] = second;
+                        _selectedMachine = null;
+                      }),
+                      adminMode: widget.adminMode,
+                      stateOf: (machine) => _stateFor(room, machine),
+                      selectedMachine: room == _room ? _selectedMachine : null,
+                      onSelected: (machine) => setState(() {
+                        _selectedMachine = machine;
+                      }),
+                    );
+                  },
+                ),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: _selectedMachine == null,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _selectedMachine = null),
+                    child: AnimatedOpacity(
+                      opacity: _selectedMachine == null ? 0 : 1,
+                      duration: jhyMotion(context, 220),
+                      curve: Curves.easeOutCubic,
+                      child: const ColoredBox(color: Color(0x24000000)),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: sheetTop,
+                bottom: 0,
+                child: AnimatedSwitcher(
+                  duration: jhyMotion(context, 280),
+                  reverseDuration: jhyMotion(context, 220),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween(
+                        begin: const Offset(0, .085),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  // 사라지는 시트는 _selectedMachine이 이미 null이라 눌리면 안 된다.
+                  layoutBuilder: (current, previous) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      for (final child in previous) IgnorePointer(child: child),
+                      ?current,
+                    ],
+                  ),
+                  child: _selectedMachine == null
+                      ? const SizedBox.shrink(key: ValueKey('noDetail'))
+                      : KeyedSubtree(
+                          key: ValueKey('detail$_room:$_selectedMachine'),
+                          child: _buildDetail(
+                            context,
+                            designHeight - contentBottom,
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -1814,7 +1801,7 @@ class _HomeNoticeBanner extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
-              Text(notice.content, style: const TextStyle(height: 1.45)),
+              NoticeBody(content: notice.content, imageUrl: notice.imageUrl),
               const SizedBox(height: 6),
               Text(
                 kstDate(notice.createdAt),
@@ -1900,4 +1887,3 @@ class _HomeNoticeBanner extends StatelessWidget {
     );
   }
 }
-

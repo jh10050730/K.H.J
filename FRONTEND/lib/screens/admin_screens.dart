@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../app_theme.dart';
 import '../core/api_client.dart';
@@ -15,6 +16,21 @@ import 'auth_screens.dart';
 import 'home_screen.dart';
 import 'main_shell.dart';
 import 'my_screens.dart';
+
+/// 서버가 받는 공지 사진 크기 상한(BACKEND notices.MAX_IMAGE_BYTES와 같다).
+const kNoticeImageMaxBytes = 3 * 1024 * 1024;
+
+/// 갤러리에서 공지 사진을 고른다. 긴 변 1280px, JPEG 품질 80으로 줄여 올린다.
+/// 고르지 않으면 null. 테스트는 이 함수를 바꿔 끼운다.
+Future<Uint8List?> Function() pickNoticeImage = () async {
+  final file = await ImagePicker().pickImage(
+    source: ImageSource.gallery,
+    maxWidth: 1280,
+    maxHeight: 1280,
+    imageQuality: 80,
+  );
+  return file?.readAsBytes();
+};
 
 class AdminShell extends StatefulWidget {
   const AdminShell({
@@ -105,13 +121,27 @@ class _AdminShellState extends State<AdminShell> {
     showJhySnackBar(context, SnackBar(content: Text(message)));
   }
 
-  Future<String?> _createNotice(String title, String body, bool pinned) async {
+  Future<String?> _createNotice(
+    String title,
+    String body,
+    bool pinned,
+    Uint8List? image,
+  ) async {
+    String? imageError;
     try {
-      await _services!.admin.createNotice(
+      final created = await _services!.admin.createNotice(
         title: title,
         content: body,
         pinned: pinned,
       );
+      if (image != null) {
+        try {
+          await _services!.admin.setNoticeImage(created.id, image);
+        } on ApiException catch (error) {
+          // 공지는 올라갔다. 사진만 다시 넣을 수 있게 알려 준다.
+          imageError = error.message;
+        }
+      }
     } on ApiException catch (error) {
       if (error.network) {
         // 응답만 늦었을 수 있다. 목록을 다시 받아 중복 게시를 막도록 안내한다.
@@ -126,7 +156,13 @@ class _AdminShellState extends State<AdminShell> {
       _noticeTab = 0;
       _overlay = null;
     });
-    _toast(pinned ? '공지를 게시하고 홈 화면에 고정했어요.' : '공지를 게시했어요.');
+    _toast(
+      imageError != null
+          ? '공지는 게시했지만 사진을 올리지 못했어요. 공지를 눌러 사진을 다시 넣어 주세요. ($imageError)'
+          : pinned
+          ? '공지를 게시하고 홈 화면에 고정했어요.'
+          : '공지를 게시했어요.',
+    );
     unawaited(_reload());
     unawaited(_services!.state.loadHomeNotices());
     return null;
@@ -142,6 +178,31 @@ class _AdminShellState extends State<AdminShell> {
       return;
     }
     _toast(pinned ? '홈 화면에 고정했어요. 새 공지보다 먼저 보여요.' : '홈 고정을 풀었어요.');
+    unawaited(_reload());
+    unawaited(_services!.state.loadHomeNotices());
+  }
+
+  /// 이미 올린 공지에 사진을 넣거나(바꾸거나) 뺀다.
+  Future<void> _editNoticeImage(Notice notice) async {
+    final admin = _services!.admin;
+    try {
+      if (notice.imageUrl != null) {
+        await admin.deleteNoticeImage(notice.id);
+        _toast('공지 사진을 뺐어요.');
+      } else {
+        final image = await pickNoticeImage();
+        if (image == null) return;
+        if (image.length > kNoticeImageMaxBytes) {
+          _toast('사진이 너무 커요. 3MB 이하 사진을 골라 주세요.');
+          return;
+        }
+        await admin.setNoticeImage(notice.id, image);
+        _toast('공지에 사진을 넣었어요.');
+      }
+    } on ApiException catch (error) {
+      _toast(error.message);
+      return;
+    }
     unawaited(_reload());
     unawaited(_services!.state.loadHomeNotices());
   }
@@ -355,6 +416,7 @@ class _AdminShellState extends State<AdminShell> {
         onInquiry: _showInquiry,
         onDelete: _deleteNotice,
         onTogglePin: _togglePin,
+        onEditImage: _editNoticeImage,
         openDrawer: _openSettings,
       ),
       HomeScreen(
@@ -393,7 +455,11 @@ class _AdminShellState extends State<AdminShell> {
       child: Scaffold(
         body: LayoutBuilder(
           builder: (context, constraints) {
-            final canvasWidth = constraints.maxWidth.clamp(0.0, 393.0);
+            // 폰 폭 전체를 쓴다. 태블릿처럼 아주 넓으면 가운데에 폰 폭만큼만 쓴다.
+            final canvasWidth = constraints.maxWidth.clamp(
+              0.0,
+              DesignCanvas.width * DesignCanvas.maxScale,
+            );
             return Center(
               child: SizedBox(
                 width: canvasWidth,
@@ -467,11 +533,15 @@ class AdminNoticeScreen extends StatelessWidget {
     this.deleting = const {},
     this.openDrawer,
     this.onTogglePin,
+    this.onEditImage,
     super.key,
   });
 
   /// 공지를 홈 화면에 고정하거나 푼다(공지를 눌러 연 창에서).
   final ValueChanged<Notice>? onTogglePin;
+
+  /// 공지 사진을 넣거나 뺀다(공지를 눌러 연 창에서).
+  final ValueChanged<Notice>? onEditImage;
 
   /// 왼쪽 위 설정 버튼(없으면 숨김).
   final VoidCallback? openDrawer;
@@ -602,6 +672,9 @@ class AdminNoticeScreen extends StatelessWidget {
                                     onTogglePin: onTogglePin == null
                                         ? null
                                         : () => onTogglePin!(notice),
+                                    onEditImage: onEditImage == null
+                                        ? null
+                                        : () => onEditImage!(notice),
                                   ),
                                 );
                               },
@@ -675,6 +748,7 @@ class _AdminNoticeRow extends StatelessWidget {
     required this.onDelete,
     this.deleting = false,
     this.onTogglePin,
+    this.onEditImage,
   });
 
   final Notice notice;
@@ -682,6 +756,7 @@ class _AdminNoticeRow extends StatelessWidget {
   final bool deleting;
   final VoidCallback onDelete;
   final VoidCallback? onTogglePin;
+  final VoidCallback? onEditImage;
 
   @override
   Widget build(BuildContext context) => PressableScale(
@@ -693,8 +768,22 @@ class _AdminNoticeRow extends StatelessWidget {
               builder: (dialogContext) => AlertDialog(
                 backgroundColor: context.jhy.raised,
                 title: Text(notice.title),
-                content: SingleChildScrollView(child: Text(notice.content)),
+                content: SingleChildScrollView(
+                  child: NoticeBody(
+                    content: notice.content,
+                    imageUrl: notice.imageUrl,
+                  ),
+                ),
                 actions: [
+                  if (onEditImage != null)
+                    TextButton(
+                      key: const Key('adminEditNoticeImage'),
+                      onPressed: () {
+                        Navigator.of(dialogContext).pop();
+                        onEditImage!();
+                      },
+                      child: Text(notice.imageUrl == null ? '사진 넣기' : '사진 빼기'),
+                    ),
                   if (onTogglePin != null)
                     TextButton(
                       key: const Key('adminTogglePin'),
@@ -702,9 +791,7 @@ class _AdminNoticeRow extends StatelessWidget {
                         Navigator.of(dialogContext).pop();
                         onTogglePin!();
                       },
-                      child: Text(
-                        notice.pinned ? '홈 고정 풀기' : '홈에 고정하기',
-                      ),
+                      child: Text(notice.pinned ? '홈 고정 풀기' : '홈에 고정하기'),
                     ),
                   TextButton(
                     onPressed: () => Navigator.of(dialogContext).pop(),
@@ -739,6 +826,16 @@ class _AdminNoticeRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (notice.imageUrl != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 10, right: 4),
+                child: NoticeImage(
+                  url: notice.imageUrl!,
+                  width: 40,
+                  height: 40,
+                  radius: 4,
+                ),
+              ),
             if (deleteMode)
               deleting
                   ? const SizedBox.square(
@@ -822,7 +919,14 @@ class AdminWriteScreen extends StatefulWidget {
   });
 
   final VoidCallback onBack;
-  final Future<String?> Function(String title, String body, bool pinned)
+
+  /// 게시. [image]는 고른 사진(없으면 null). 실패하면 보여 줄 문구를 돌려준다.
+  final Future<String?> Function(
+    String title,
+    String body,
+    bool pinned,
+    Uint8List? image,
+  )
   onSubmit;
   final VoidCallback onOpenInquiries;
 
@@ -841,6 +945,33 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
   /// 홈 화면에 고정할지. 새 공지는 기본으로 고정한다(체크를 풀면 목록에만 올라간다).
   bool _pinned = true;
   bool _busy = false;
+
+  /// 고른 공지 사진(선택).
+  Uint8List? _image;
+
+  Future<void> _pickImage() async {
+    final Uint8List? image;
+    try {
+      image = await pickNoticeImage();
+    } on Exception {
+      if (mounted) {
+        showJhySnackBar(
+          context,
+          const SnackBar(content: Text('사진을 불러오지 못했어요. 다시 골라 주세요.')),
+        );
+      }
+      return;
+    }
+    if (image == null || !mounted) return;
+    if (image.length > kNoticeImageMaxBytes) {
+      showJhySnackBar(
+        context,
+        const SnackBar(content: Text('사진이 너무 커요. 3MB 이하 사진을 골라 주세요.')),
+      );
+      return;
+    }
+    setState(() => _image = image);
+  }
 
   @override
   void initState() {
@@ -864,7 +995,9 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
       _title.text.trim().isNotEmpty && _body.text.trim().isNotEmpty;
 
   bool get _hasDraft =>
-      _title.text.trim().isNotEmpty || _body.text.trim().isNotEmpty;
+      _title.text.trim().isNotEmpty ||
+      _body.text.trim().isNotEmpty ||
+      _image != null;
 
   /// 작성 중인 글이 있으면 떠나도 되는지 묻는다. 떠나도 되면 true.
   Future<bool> confirmLeave({String? question}) async {
@@ -913,6 +1046,7 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
         _title.text.trim(),
         _body.text.trim(),
         _pinned,
+        _image,
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1007,10 +1141,69 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
               decoration: _adminInputDecoration(context, '제목'),
             ),
             const SizedBox(height: 6),
-            _PinCheck(
-              value: _pinned,
-              onChanged: (value) => setState(() => _pinned = value),
+            Row(
+              children: [
+                Expanded(
+                  child: _PinCheck(
+                    value: _pinned,
+                    onChanged: (value) => setState(() => _pinned = value),
+                  ),
+                ),
+                TextButton.icon(
+                  key: const Key('adminNoticeAddImage'),
+                  onPressed: _busy ? null : _pickImage,
+                  style: TextButton.styleFrom(
+                    foregroundColor: JhyColors.purple,
+                  ),
+                  icon: const Icon(
+                    Icons.add_photo_alternate_outlined,
+                    size: 20,
+                  ),
+                  label: Text(_image == null ? '사진 추가' : '사진 바꾸기'),
+                ),
+              ],
             ),
+            if (_image != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Image.memory(
+                        _image!,
+                        key: const Key('adminNoticeImagePreview'),
+                        width: 64,
+                        height: 64,
+                        fit: BoxFit.cover,
+                        cacheWidth: 192,
+                        errorBuilder: (_, _, _) => const SizedBox.square(
+                          dimension: 64,
+                          child: Icon(Icons.broken_image_outlined),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '사진 1장 · ${(_image!.length / 1024).ceil()}KB',
+                        style: TextStyle(
+                          color: context.jhy.secondaryText,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('adminNoticeRemoveImage'),
+                      tooltip: '사진 빼기',
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() => _image = null),
+                      icon: Icon(Icons.close, color: context.jhy.subtle),
+                    ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 6),
             Expanded(
               child: TextField(
@@ -1682,17 +1875,10 @@ class _AdminCanvas extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => ClipRect(
-      child: FittedBox(
-        alignment: Alignment.topCenter,
-        fit: BoxFit.scaleDown,
-        child: SizedBox(
-          width: 393,
-          height: constraints.maxHeight < 808 ? 808 : constraints.maxHeight,
-          child: child,
-        ),
-      ),
+  Widget build(BuildContext context) => ClipRect(
+    child: DesignCanvas(
+      shrinkWhenShort: true,
+      builder: (context, _, _) => child,
     ),
   );
 }
@@ -1851,4 +2037,3 @@ class _PinCheck extends StatelessWidget {
     ),
   );
 }
-

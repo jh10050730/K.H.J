@@ -104,6 +104,7 @@ class Notice {
     required this.pinned,
     required this.createdAt,
     required this.updatedAt,
+    this.imageUrl,
   });
 
   factory Notice.fromJson(Map<String, dynamic> json) => Notice(
@@ -111,6 +112,7 @@ class Notice {
     title: json['title'] as String,
     content: json['content'] as String,
     pinned: json['pinned'] as bool,
+    imageUrl: json['image_url'] as String?,
     createdAt: parseUtc(json['created_at'] as String)!,
     updatedAt: parseUtc(json['updated_at'] as String)!,
   );
@@ -121,6 +123,9 @@ class Notice {
   final bool pinned;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// 공지 사진의 서버 경로(예: /api/v1/notices/<id>/image?v=...). 사진이 없으면 null.
+  final String? imageUrl;
 }
 
 class Reporter {

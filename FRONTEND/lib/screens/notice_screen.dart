@@ -219,7 +219,10 @@ class _NoticeListState extends State<_NoticeList> {
                 backgroundColor: context.jhy.raised,
                 title: Text(notices[index].title),
                 content: SingleChildScrollView(
-                  child: Text(notices[index].content),
+                  child: NoticeBody(
+                    content: notices[index].content,
+                    imageUrl: notices[index].imageUrl,
+                  ),
                 ),
                 actions: [
                   TextButton(
@@ -252,7 +255,7 @@ class _NoticeRow extends StatelessWidget {
           children: [
             Positioned(
               left: 8,
-              right: 64,
+              right: notice.imageUrl == null ? 8 : 64,
               top: 6,
               child: Text(
                 notice.pinned ? '📌 ${notice.title}' : notice.title,
@@ -278,19 +281,21 @@ class _NoticeRow extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned(
-              right: 8,
-              top: 3,
-              width: 46,
-              height: 47,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(2),
-                child: Image.asset(
-                  'assets/figma/notice_thumb.png',
-                  fit: BoxFit.cover,
+            // 사진을 올린 공지만 오른쪽에 작은 사진을 보여 준다.
+            if (notice.imageUrl != null)
+              Positioned(
+                right: 8,
+                top: 3,
+                width: 46,
+                height: 47,
+                child: NoticeImage(
+                  key: const Key('noticeThumb'),
+                  url: notice.imageUrl!,
+                  width: 46,
+                  height: 47,
+                  radius: 4,
                 ),
               ),
-            ),
           ],
         ),
       ),

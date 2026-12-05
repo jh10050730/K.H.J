@@ -103,5 +103,7 @@ def test_verification_mail_is_branded_and_explains_the_code():
     assert subject == "[K.H.J] 회원가입 인증번호: 123456"
     assert "J.H.Y" not in subject + text + html
     assert "123456" in text and "5분" in text and "직접 요청하지 않았다면" in text
-    assert "1&nbsp;2&nbsp;3&nbsp;4&nbsp;5&nbsp;6" in html
+    # 복사할 때 공백이 붙지 않도록 숫자는 붙여 쓰고 간격은 CSS로 준다.
+    assert ">123456</div>" in html
+    assert "&nbsp;" not in html
     assert verification_mail("654321", "reset")[0] == "[K.H.J] 비밀번호 찾기 인증번호: 654321"

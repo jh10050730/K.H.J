@@ -1,0 +1,134 @@
+// 여러 폰 크기에서 주요 화면을 실제 글꼴로 그려 PNG로 남긴다(GitHub Actions의 frontend 워크플로).
+// 실행: flutter test test_screens --update-goldens  → test_screens/out/*.png
+// 일반 테스트(flutter test)에는 들지 않는다. 화면이 넘치면(overflow) 실패한다.
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jhy_flutter_app/core/models.dart';
+
+import '../test/support/fake_auth.dart';
+import '../test/support/fake_repository.dart';
+import '../test/support/test_app.dart';
+
+/// 이름 → (논리 폭, 논리 높이, 기기 픽셀 비율, 위·아래 시스템 여백).
+const phones = <String, (double, double, double, double, double)>{
+  'galaxy_s25': (384, 832, 2.8125, 32, 24),
+  'galaxy_s25_ultra': (412, 891, 3.5, 32, 24),
+  'pixel_8': (412, 915, 2.625, 32, 24),
+  'small_360x640': (360, 640, 2, 24, 0),
+  'fold_cover_344x882': (344, 882, 2.625, 32, 24),
+  'tablet_800x1280': (800, 1280, 2, 24, 24),
+};
+
+Future<void> _loadFont(String family, List<String> files) async {
+  final loader = FontLoader(family);
+  for (final file in files) {
+    final bytes = File(file).readAsBytesSync();
+    loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+  }
+  await loader.load();
+}
+
+void main() {
+  setUpAll(() async {
+    await _loadFont('Pretendard', [
+      'assets/fonts/Pretendard-Medium.otf',
+      'assets/fonts/Pretendard-Bold.otf',
+    ]);
+    await _loadFont('NotoSansKR', ['assets/fonts/NotoSansKR-Bold.otf']);
+    final root =
+        Platform.environment['FLUTTER_ROOT'] ??
+        File(
+          Platform.resolvedExecutable,
+        ).parent.parent.parent.parent.parent.parent.path;
+    final icons = File(
+      '$root/bin/cache/artifacts/material_fonts/materialicons-regular.otf',
+    );
+    if (icons.existsSync()) await _loadFont('MaterialIcons', [icons.path]);
+  });
+
+  for (final MapEntry(key: name, value: (w, h, dpr, top, bottom))
+      in phones.entries) {
+    Future<TestApp> open(
+      WidgetTester tester, {
+      bool loggedOut = false,
+      bool admin = false,
+    }) async {
+      tester.view.devicePixelRatio = dpr;
+      tester.view.physicalSize = Size(w * dpr, h * dpr);
+      tester.view.padding = FakeViewPadding(
+        top: top * dpr,
+        bottom: bottom * dpr,
+      );
+      addTearDown(tester.view.reset);
+      final repo = FakeRepository()
+        ..noticeList = [
+          Notice(
+            id: 'n1',
+            title: 'K.H.J 건조기 앱에 오신 것을 환영합니다',
+            content: '건조기 현황을 실시간으로 확인하세요.',
+            pinned: true,
+            createdAt: DateTime.utc(2026, 12, 1),
+            updatedAt: DateTime.utc(2026, 12, 1),
+          ),
+          Notice(
+            id: 'n2',
+            title: '세탁실 점검 안내',
+            content: '12월 10일 오전에 점검합니다.',
+            pinned: false,
+            createdAt: DateTime.utc(2026, 11, 28),
+            updatedAt: DateTime.utc(2026, 11, 28),
+          ),
+        ];
+      final app = await openApp(
+        tester,
+        repo: repo,
+        loggedOut: loggedOut,
+        auth: admin ? FakeAuthRepository(profile: testAdmin) : null,
+      );
+      await app.state.setThemeMode(ThemeMode.light);
+      await tester.pumpAndSettle();
+      return app;
+    }
+
+    Future<void> shot(WidgetTester tester, String screen) async {
+      expect(tester.takeException(), isNull, reason: '$name $screen');
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('out/${name}_$screen.png'),
+      );
+    }
+
+    testWidgets('$name 로그인·회원가입', (tester) async {
+      final app = await open(tester, loggedOut: true);
+      await shot(tester, '1_login');
+      await tester.tap(find.byKey(const Key('openSignup')));
+      await tester.pumpAndSettle();
+      await shot(tester, '2_signup');
+      await closeApp(tester, app);
+    });
+
+    testWidgets('$name 사용자 화면', (tester) async {
+      final app = await open(tester);
+      await shot(tester, '3_home');
+      await tester.tap(find.bySemanticsLabel('공지 및 알림'));
+      await tester.pumpAndSettle();
+      await shot(tester, '4_notice');
+      await tester.tap(find.bySemanticsLabel('마이페이지'));
+      await tester.pumpAndSettle();
+      await shot(tester, '5_my');
+      await closeApp(tester, app);
+    });
+
+    testWidgets('$name 관리자 화면', (tester) async {
+      final app = await open(tester, admin: true);
+      await shot(tester, '6_admin_home');
+      await tester.tap(find.bySemanticsLabel('공지 및 알림'));
+      await tester.pumpAndSettle();
+      await shot(tester, '7_admin_notice');
+      await closeApp(tester, app);
+    });
+  }
+}

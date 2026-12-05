@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# 폰 크기별 화면 캡처(test_screens, CI가 만든다)
+/test_screens/out/

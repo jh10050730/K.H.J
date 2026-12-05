@@ -13,9 +13,11 @@ from sqlalchemy.engine import Engine
 
 logger = logging.getLogger(__name__)
 
-# (테이블, 칸, 추가할 때 쓰는 정의). database/migrations/006_user_gender.sql과 같다.
+# (테이블, 칸, 추가할 때 쓰는 정의). database/migrations/의 SQL과 같다.
 ADDED_COLUMNS = [
     ("users", "gender", "VARCHAR(8)"),
+    ("notice", "image_type", "VARCHAR(32)"),  # 007_notice_image.sql
+    ("notice", "image", "MEDIUMBLOB"),
 ]
 
 

@@ -112,6 +112,8 @@ class Notice(Strict):
     title: str
     content: str
     pinned: bool
+    image_url: str | None = Field(
+        description="공지 사진 주소(서버 기준 경로, 사진이 없으면 null). 사진이 바뀌면 ?v= 값도 바뀐다.")
     created_at: str = Timestamp
     updated_at: str = Timestamp
 
@@ -220,6 +222,8 @@ RESPONSES: dict[tuple[str, str], object] = {
     ("POST", "/api/v1/admin/notices"): Notice,
     ("PATCH", "/api/v1/admin/notices/{notice_id}"): Notice,
     ("DELETE", "/api/v1/admin/notices/{notice_id}"): NoticeDeleted,
+    ("PUT", "/api/v1/admin/notices/{notice_id}/image"): Notice,
+    ("DELETE", "/api/v1/admin/notices/{notice_id}/image"): Notice,
     ("GET", "/api/v1/admin/inquiries"): list[AdminInquiry],
     ("GET", "/api/v1/admin/inquiries/{inquiry_id}"): AdminInquiry,
     ("PATCH", "/api/v1/admin/inquiries/{inquiry_id}/status"): AdminInquiry,

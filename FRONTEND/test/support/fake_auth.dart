@@ -36,13 +36,11 @@ class FakeAuthRepository implements AuthRepository {
   /// 로그인에 성공하면 true. [meError]는 로그인 전(쿠키 없음)에만 적용된다.
   bool loggedIn = false;
 
-  @override
   /// true면 관리자처럼 로그인 2단계(이메일 인증번호)를 요구한다.
   bool requireLoginCode = false;
   String loginCode = '123456';
   List<String> codeEmails = const ['jh1*****@gmail.com', 'kim*****@gmail.com'];
 
-  @override
   bool? lastRemember;
   bool forgotLocalSession = false;
 

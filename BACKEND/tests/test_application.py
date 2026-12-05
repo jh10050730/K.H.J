@@ -57,6 +57,47 @@ def test_new_notice_is_pinned_to_home_by_default(client, users):
     assert [n["title"] for n in client.get("/api/v1/notices?pinned=true").json()] == ["새 공지"]
 
 
+PNG = bytes.fromhex("89504e470d0a1a0a") + bytes(32)
+
+
+def test_notice_image_upload_view_replace_and_remove(client, users):
+    """관리자가 공지에 사진을 올리면 image_url이 생기고, 지우면 다시 None이 된다."""
+    login(client, "admin@example.com")
+    created = client.post("/api/v1/admin/notices", json={"title": "사진 공지", "content": "본문"}).json()
+    assert created["image_url"] is None
+    notice_id = created["id"]
+    put = client.put(f"/api/v1/admin/notices/{notice_id}/image", content=PNG,
+                     headers={"Content-Type": "image/png"})
+    assert put.status_code == 200
+    url = put.json()["image_url"]
+    assert url.startswith(f"/api/v1/notices/{notice_id}/image?v=")
+    assert client.get("/api/v1/notices").json()[0]["image_url"] == url
+    client.cookies.clear()  # 사진은 공지 목록처럼 로그인 없이도 보인다.
+    image = client.get(url)
+    assert image.status_code == 200 and image.content == PNG
+    assert image.headers["content-type"] == "image/png"
+    login(client, "admin@example.com")
+    jpeg = bytes.fromhex("ffd8ffe0") + bytes(32)
+    replaced = client.put(f"/api/v1/admin/notices/{notice_id}/image", content=jpeg).json()
+    assert replaced["image_url"] != url  # 사진이 바뀌면 주소도 바뀐다(캐시 무효화).
+    assert client.get(replaced["image_url"]).content == jpeg
+    removed = client.delete(f"/api/v1/admin/notices/{notice_id}/image")
+    assert removed.json()["image_url"] is None
+    assert client.get(f"/api/v1/notices/{notice_id}/image").status_code == 404
+
+
+def test_notice_image_rejects_non_images_big_files_and_non_admins(client, users):
+    login(client, "admin@example.com")
+    notice_id = client.post("/api/v1/admin/notices", json={"title": "공지", "content": "본문"}).json()["id"]
+    url = f"/api/v1/admin/notices/{notice_id}/image"
+    assert client.put(url, content=b"not an image").status_code == 415
+    assert client.put(url, content=b"").status_code == 422
+    assert client.put(url, content=PNG + bytes(3 * 1024 * 1024)).status_code == 413
+    client.cookies.clear()
+    login(client)
+    assert client.put(url, content=PNG).status_code == 403
+
+
 def test_inquiry_privacy_admin_filters_and_status(client, device, users):
     login(client)
     data = {"device_id": "dryer-01", "error_type": "센서 오류", "title": "확인 요청", "content": "장치 상태를 확인해 주세요."}

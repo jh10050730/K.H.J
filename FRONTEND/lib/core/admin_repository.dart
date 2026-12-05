@@ -6,13 +6,18 @@ import 'models.dart';
 /// 관리자 화면이 쓰는 서버 기능. 일반 사용자는 403, 세션이 없거나 만료되면 401.
 abstract class AdminRepository {
   Future<List<Notice>> notices();
-  /// 새 공지는 기본으로 홈 화면에 고정된다.
-  Future<void> createNotice({
+
+  /// 새 공지는 기본으로 홈 화면에 고정된다. 만든 공지를 돌려준다(사진을 이어 올릴 때 id가 필요하다).
+  Future<Notice> createNotice({
     required String title,
     required String content,
     bool pinned = true,
   });
   Future<void> deleteNotice(String id);
+
+  /// 공지 사진을 올리거나(바꾸거나) 뺀다. 공지 하나에 사진 한 장.
+  Future<void> setNoticeImage(String id, Uint8List bytes);
+  Future<void> deleteNoticeImage(String id);
 
   /// 홈 화면 공지로 고정하거나 푼다.
   Future<void> setNoticePinned(String id, bool pinned);
@@ -65,15 +70,30 @@ class ApiAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<void> createNotice({
+  Future<Notice> createNotice({
     required String title,
     required String content,
     bool pinned = true,
   }) async {
-    await api.post<Object?>(
+    final json = await api.post<Map<String, dynamic>>(
       '/api/v1/admin/notices',
       body: {'title': title, 'content': content, 'pinned': pinned},
     );
+    return Notice.fromJson(json);
+  }
+
+  @override
+  Future<void> setNoticeImage(String id, Uint8List bytes) async {
+    await api.putBytes<Object?>(
+      '/api/v1/admin/notices/${_id(id)}/image',
+      bytes,
+      imageContentType(bytes),
+    );
+  }
+
+  @override
+  Future<void> deleteNoticeImage(String id) async {
+    await api.delete<Object?>('/api/v1/admin/notices/${_id(id)}/image');
   }
 
   @override
@@ -137,4 +157,17 @@ class ApiAdminRepository implements AdminRepository {
       body: {'unavailable': unavailable, 'reason': ?reason},
     );
   }
+}
+
+/// 파일 앞부분으로 사진 형식을 고른다(서버도 같은 방법으로 다시 확인한다).
+String imageContentType(List<int> bytes) {
+  bool starts(List<int> sig) =>
+      bytes.length >= sig.length &&
+      [
+        for (var i = 0; i < sig.length; i++) bytes[i] == sig[i],
+      ].every((ok) => ok);
+  if (starts(const [0x89, 0x50, 0x4e, 0x47])) return 'image/png';
+  if (starts(const [0x47, 0x49, 0x46, 0x38])) return 'image/gif';
+  if (starts(const [0x52, 0x49, 0x46, 0x46])) return 'image/webp';
+  return 'image/jpeg';
 }

@@ -40,7 +40,7 @@ function buildMail(code, purpose) {
     'K.H.J 팀 드림',
     '이 메일은 발신 전용이라 답장을 받을 수 없어요.'
   ].join('\n');
-  var spaced = code.split('').join('&nbsp;');
+  // 숫자 사이 간격은 letter-spacing으로만 준다. 공백 문자를 넣으면 복사할 때 함께 붙는다.
   var html =
     '<!DOCTYPE html><html lang="ko"><body style="margin:0;padding:0;background:#f4f4f7;">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f7;padding:32px 12px;"><tr><td align="center">' +
@@ -50,7 +50,7 @@ function buildMail(code, purpose) {
     '<p style="margin:0 0 6px;font-size:13px;color:' + ACCENT + ';font-weight:700;">기숙사 건조기 알림</p>' +
     '<p style="margin:0 0 18px;font-size:20px;font-weight:700;line-height:1.4;">' + what + ' 인증번호를 알려 드려요</p>' +
     '<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#444444;">앱의 인증번호 입력 칸에 아래 6자리 숫자를 입력해 주세요.</p>' +
-    '<div style="background:#f3ecfe;border:1px solid #d9c2fc;border-radius:12px;padding:18px 0;text-align:center;font-size:32px;font-weight:700;letter-spacing:4px;color:#3d1477;">' + spaced + '</div>' +
+    '<div style="background:#f3ecfe;border:1px solid #d9c2fc;border-radius:12px;padding:18px 0;text-align:center;font-size:32px;font-weight:700;letter-spacing:10px;text-indent:10px;color:#3d1477;">' + code + '</div>' +
     '<p style="margin:18px 0 0;font-size:14px;line-height:1.6;color:#444444;">인증번호는 <b>' + LIFETIME_MINUTES + '분</b> 동안만 쓸 수 있어요. 시간이 지났다면 앱에서 다시 요청해 주세요.</p>' +
     '</td></tr>' +
     '<tr><td style="padding:20px 28px 26px;"><p style="margin:0;padding-top:16px;border-top:1px solid #eeeeee;font-size:12px;line-height:1.6;color:#888888;">' +

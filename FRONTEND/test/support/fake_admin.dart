@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:jhy_flutter_app/core/admin_repository.dart';
 import 'package:jhy_flutter_app/core/api_client.dart';
 import 'package:jhy_flutter_app/core/models.dart';
@@ -44,23 +46,53 @@ class FakeAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<void> createNotice({
+  Future<Notice> createNotice({
     required String title,
     required String content,
     bool pinned = true,
   }) async {
     _check();
     calls.add('createNotice:$title:$content:$pinned');
+    final created = Notice(
+      id: 'n${noticeList.length + 1}',
+      title: title,
+      content: content,
+      pinned: pinned,
+      createdAt: DateTime.utc(2026, 12, 2),
+      updatedAt: DateTime.utc(2026, 12, 2),
+    );
+    noticeList = [created, ...noticeList];
+    return created;
+  }
+
+  @override
+  Future<void> setNoticeImage(String id, Uint8List bytes) async {
+    _check();
+    calls.add('setNoticeImage:$id:${bytes.length}');
+    _replace(id, (n) => '/api/v1/notices/$id/image?v=1');
+  }
+
+  @override
+  Future<void> deleteNoticeImage(String id) async {
+    _check();
+    calls.add('deleteNoticeImage:$id');
+    _replace(id, (n) => null);
+  }
+
+  void _replace(String id, String? Function(Notice) imageUrl) {
     noticeList = [
-      Notice(
-        id: 'n${noticeList.length + 1}',
-        title: title,
-        content: content,
-        pinned: pinned,
-        createdAt: DateTime.utc(2026, 12, 2),
-        updatedAt: DateTime.utc(2026, 12, 2),
-      ),
-      ...noticeList,
+      for (final n in noticeList)
+        n.id == id
+            ? Notice(
+                id: n.id,
+                title: n.title,
+                content: n.content,
+                pinned: n.pinned,
+                createdAt: n.createdAt,
+                updatedAt: n.updatedAt,
+                imageUrl: imageUrl(n),
+              )
+            : n,
     ];
   }
 
@@ -85,6 +117,7 @@ class FakeAdminRepository implements AdminRepository {
                 pinned: pinned,
                 createdAt: n.createdAt,
                 updatedAt: n.updatedAt,
+                imageUrl: n.imageUrl,
               )
             : n,
     ];

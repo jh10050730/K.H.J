@@ -66,11 +66,16 @@ class ApiClient {
   Future<T> delete<T>(String path, {Object? body}) =>
       _send<T>('DELETE', path, body: body);
 
+  /// 파일(사진 등)을 요청 본문 그대로 PUT한다.
+  Future<T> putBytes<T>(String path, List<int> bytes, String contentType) =>
+      _send<T>('PUT', path, body: bytes, contentType: contentType);
+
   Future<T> _send<T>(
     String method,
     String path, {
     Object? body,
     Map<String, dynamic>? query,
+    String? contentType,
   }) async {
     final epoch = sessionEpoch;
     try {
@@ -78,7 +83,7 @@ class ApiClient {
         path,
         data: body,
         queryParameters: query,
-        options: Options(method: method),
+        options: Options(method: method, contentType: contentType),
       );
       final data = response.data;
       if (data is! T) {

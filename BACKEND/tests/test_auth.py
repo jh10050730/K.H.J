@@ -194,3 +194,12 @@ def test_auto_login_keeps_the_session_for_90_days(client, users, db):
 
     assert timedelta(days=89) < lifetime(True) <= timedelta(days=90)
     assert timedelta(hours=23) < lifetime(False) <= timedelta(days=1)
+
+
+def test_pasted_code_with_spaces_is_accepted(client, users, fake_smtp):
+    """메일에서 드래그해 복사한 인증번호에 공백·줄바꿈이 섞여 있어도 통과한다."""
+    user = users[0]
+    assert client.post("/api/v1/forget/password", json={"email": user.email, "name": user.name, "number": user.number}).json()["success"] is True
+    code = code_from(fake_smtp)
+    pasted = " " + " ".join(code) + "\n"
+    assert client.post("/api/v1/forget/check/email_code", json={"email": user.email, "code": pasted}).json()["success"] is True

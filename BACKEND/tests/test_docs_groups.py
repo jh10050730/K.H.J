@@ -34,8 +34,10 @@ def test_device_api_is_still_documented_with_its_key():
 
 def test_every_api_documents_its_success_response():
     for path, method, operation in operations():
-        content = operation["responses"]["200"].get("content", {}).get("application/json", {})
-        assert content.get("schema"), (method, path)
+        content = operation["responses"]["200"].get("content", {})
+        # 공지 사진처럼 파일을 돌려주는 API는 JSON 대신 image/* 형식을 문서에 적는다.
+        body = content.get("application/json") or content.get("image/*") or {}
+        assert body.get("schema"), (method, path)
 
 
 def test_state_timestamps_are_utc_with_z(client, device):

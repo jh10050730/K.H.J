@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app_theme.dart';
@@ -64,8 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final done = await showJhyDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (_) =>
-            _LoginCodeDialog(options: options, password: password),
+        builder: (_) => _LoginCodeDialog(options: options, password: password),
       );
       if (done != true) session.cancelLoginCode();
     }
@@ -76,205 +76,196 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: context.jhy.authBackground,
       resizeToAvoidBottomInset: false,
-      body: LayoutBuilder(
-        builder: (context, constraints) => Center(
-          child: FittedBox(
-            alignment: Alignment.topCenter,
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-              width: 393,
-              height: 852,
-              child: Form(
-                key: _formKey,
-                child: Stack(
+      body: DesignCanvas(
+        minHeight: 852,
+        builder: (context, _, _) => Form(
+          key: _formKey,
+          child: Stack(
+            children: [
+              const FigmaStatusBar(),
+              const Positioned(left: 22, top: 52, child: JhyWordmark()),
+              Positioned(
+                left: 20,
+                top: 120,
+                width: 353,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const FigmaStatusBar(),
-                    const Positioned(left: 22, top: 52, child: JhyWordmark()),
-                    Positioned(
-                      left: 20,
-                      top: 120,
-                      width: 353,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '기숙사 세탁물 관리 시스템',
-                            style: TextStyle(
-                              color: context.jhy.brandText,
-                              fontSize: 16,
-                              height: 1,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '건조기가 끝나는 순간,\n바로 알려드릴게요.',
-                            style: TextStyle(
-                              color: context.jhy.emphasis,
-                              fontSize: 24,
-                              height: 1,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 36),
-                          _LoginField(
-                            label: '이메일',
-                            controller: _id,
-                            fieldKey: const Key('loginId'),
-                            keyboardType: TextInputType.emailAddress,
-                            validator: (value) =>
-                                value == null || value.trim().isEmpty
-                                ? '이메일을 입력해 주세요.'
-                                : null,
-                          ),
-                          const SizedBox(height: 12),
-                          _LoginField(
-                            label: '비밀번호',
-                            controller: _password,
-                            obscure: true,
-                            fieldKey: const Key('loginPassword'),
-                            validator: (value) => value == null || value.isEmpty
-                                ? '비밀번호를 입력해 주세요.'
-                                : null,
-                          ),
-                          if (_error != null)
-                            Padding(
-                              key: const Key('loginError'),
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                _error!,
-                                style: TextStyle(
-                                  color: context.jhy.redText,
-                                  fontSize: 12,
-                                  height: 1.3,
-                                ),
-                              ),
-                            ),
-                        ],
+                    Text(
+                      '기숙사 세탁물 관리 시스템',
+                      style: TextStyle(
+                        color: context.jhy.brandText,
+                        fontSize: 16,
+                        height: 1,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    Positioned(
-                      left: 12,
-                      top: 398,
-                      child: _AutoLoginCheck(
-                        value: _remember,
-                        onChanged: (value) => setState(() => _remember = value),
+                    const SizedBox(height: 6),
+                    Text(
+                      '건조기가 끝나는 순간,\n바로 알려드릴게요.',
+                      style: TextStyle(
+                        color: context.jhy.emphasis,
+                        fontSize: 24,
+                        height: 1,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    Positioned(
-                      right: 20,
-                      top: 398,
-                      child: TextButton(
-                        onPressed: () => Navigator.of(context).push(
-                          JhyPageRoute<void>(
-                            context: context,
-                            builder: (_) => const ForgotPasswordScreen(),
-                          ),
-                        ),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.only(top: 12),
-                        ),
-                        child: Text.rich(
-                          TextSpan(
-                            text: '비밀번호를 잊으셨다면? ',
-                            style: TextStyle(
-                              color: context.jhy.secondaryText,
-                              fontSize: 14,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: '비밀번호 찾기',
-                                style: TextStyle(
-                                  color: context.jhy.brandText,
-                                  decoration: TextDecoration.underline,
-                                ),
-                              ),
-                            ],
+                    const SizedBox(height: 36),
+                    _LoginField(
+                      label: '이메일',
+                      controller: _id,
+                      fieldKey: const Key('loginId'),
+                      keyboardType: TextInputType.emailAddress,
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? '이메일을 입력해 주세요.'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    _LoginField(
+                      label: '비밀번호',
+                      controller: _password,
+                      obscure: true,
+                      fieldKey: const Key('loginPassword'),
+                      validator: (value) => value == null || value.isEmpty
+                          ? '비밀번호를 입력해 주세요.'
+                          : null,
+                    ),
+                    if (_error != null)
+                      Padding(
+                        key: const Key('loginError'),
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          _error!,
+                          style: TextStyle(
+                            color: context.jhy.redText,
+                            fontSize: 12,
+                            height: 1.3,
                           ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 726,
-                      child: Center(
-                        child: TextButton(
-                          key: const Key('openSignup'),
-                          onPressed: () => Navigator.of(context).push(
-                            JhyPageRoute<void>(
-                              context: context,
-                              builder: (_) => const SignupScreen(),
-                            ),
-                          ),
-                          child: Text.rich(
-                            TextSpan(
-                              text: '만약 계정이 없으시다면? ',
-                              style: TextStyle(
-                                color: context.jhy.secondaryText,
-                                fontSize: 14,
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: '회원가입',
-                                  style: TextStyle(
-                                    color: context.jhy.brandText,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 22,
-                      top: 763,
-                      width: 349,
-                      height: 57,
-                      child: PressableScale(
-                        enabled: !_loading,
-                        child: FilledButton(
-                          key: const Key('loginButton'),
-                          onPressed: _loading ? null : _login,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: JhyColors.purple,
-                            disabledBackgroundColor: JhyColors.purple,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(50),
-                            ),
-                          ),
-                          child: _loading
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text(
-                                  '로그인',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                    const Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: 32,
-                      child: FigmaHomeIndicator(),
-                    ),
                   ],
                 ),
               ),
-            ),
+              Positioned(
+                left: 12,
+                top: 398,
+                child: _AutoLoginCheck(
+                  value: _remember,
+                  onChanged: (value) => setState(() => _remember = value),
+                ),
+              ),
+              Positioned(
+                right: 20,
+                top: 398,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    JhyPageRoute<void>(
+                      context: context,
+                      builder: (_) => const ForgotPasswordScreen(),
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.only(top: 12),
+                  ),
+                  child: Text.rich(
+                    TextSpan(
+                      text: '비밀번호를 잊으셨다면? ',
+                      style: TextStyle(
+                        color: context.jhy.secondaryText,
+                        fontSize: 14,
+                      ),
+                      children: [
+                        TextSpan(
+                          text: '비밀번호 찾기',
+                          style: TextStyle(
+                            color: context.jhy.brandText,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 726,
+                child: Center(
+                  child: TextButton(
+                    key: const Key('openSignup'),
+                    onPressed: () => Navigator.of(context).push(
+                      JhyPageRoute<void>(
+                        context: context,
+                        builder: (_) => const SignupScreen(),
+                      ),
+                    ),
+                    child: Text.rich(
+                      TextSpan(
+                        text: '만약 계정이 없으시다면? ',
+                        style: TextStyle(
+                          color: context.jhy.secondaryText,
+                          fontSize: 14,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: '회원가입',
+                            style: TextStyle(
+                              color: context.jhy.brandText,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 22,
+                top: 763,
+                width: 349,
+                height: 57,
+                child: PressableScale(
+                  enabled: !_loading,
+                  child: FilledButton(
+                    key: const Key('loginButton'),
+                    onPressed: _loading ? null : _login,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: JhyColors.purple,
+                      disabledBackgroundColor: JhyColors.purple,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                    ),
+                    child: _loading
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            '로그인',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 32,
+                child: FigmaHomeIndicator(),
+              ),
+            ],
           ),
         ),
       ),
@@ -539,167 +530,158 @@ class _SignupScreenState extends State<SignupScreen> {
     return Scaffold(
       backgroundColor: context.jhy.authBackground,
       resizeToAvoidBottomInset: false,
-      body: LayoutBuilder(
-        builder: (context, constraints) => Center(
-          child: FittedBox(
-            alignment: Alignment.topCenter,
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-              width: 393,
-              height: 852,
-              child: Stack(
+      body: DesignCanvas(
+        minHeight: 852,
+        builder: (context, _, _) => Stack(
+          children: [
+            const FigmaStatusBar(),
+            Positioned(
+              left: 12,
+              top: 52,
+              width: 32,
+              height: 32,
+              child: IconButton(
+                key: const Key('signupBack'),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                onPressed: () {
+                  if (_step == 0) {
+                    Navigator.of(context).pop();
+                  } else {
+                    setState(() => _step--);
+                  }
+                },
+                icon: RotatedBox(
+                  quarterTurns: 2,
+                  child: SvgPicture.asset(
+                    'assets/figma/signup_back.svg',
+                    colorFilter: ColorFilter.mode(
+                      context.jhy.emphasis,
+                      BlendMode.srcIn,
+                    ),
+                    width: 16,
+                    height: 32,
+                  ),
+                ),
+              ),
+            ),
+            const Positioned(left: 306, top: 52, child: JhyWordmark()),
+            Positioned(
+              left: 20,
+              top: 119,
+              child: Row(
+                children: List.generate(
+                  4,
+                  (index) => Container(
+                    width: 21,
+                    height: 5,
+                    margin: EdgeInsets.only(right: index == 3 ? 0 : 4),
+                    decoration: BoxDecoration(
+                      color: index == _step
+                          ? const Color(0xFF9E54F9)
+                          : context.jhy.text,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 20,
+              top: 136,
+              width: 353,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const FigmaStatusBar(),
-                  Positioned(
-                    left: 12,
-                    top: 52,
-                    width: 32,
-                    height: 32,
-                    child: IconButton(
-                      key: const Key('signupBack'),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      onPressed: () {
-                        if (_step == 0) {
-                          Navigator.of(context).pop();
-                        } else {
-                          setState(() => _step--);
-                        }
-                      },
-                      icon: RotatedBox(
-                        quarterTurns: 2,
-                        child: SvgPicture.asset(
-                          'assets/figma/signup_back.svg',
-                          colorFilter: ColorFilter.mode(
-                            context.jhy.emphasis,
-                            BlendMode.srcIn,
-                          ),
-                          width: 16,
-                          height: 32,
-                        ),
-                      ),
+                  Text(
+                    '기숙사 세탁물 관리 시스템',
+                    style: TextStyle(
+                      color: context.jhy.brandText,
+                      fontSize: 18,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const Positioned(left: 306, top: 52, child: JhyWordmark()),
-                  Positioned(
-                    left: 20,
-                    top: 119,
-                    child: Row(
-                      children: List.generate(
-                        4,
-                        (index) => Container(
-                          width: 21,
-                          height: 5,
-                          margin: EdgeInsets.only(right: index == 3 ? 0 : 4),
-                          decoration: BoxDecoration(
-                            color: index == _step
-                                ? const Color(0xFF9E54F9)
-                                : context.jhy.text,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                        ),
-                      ),
+                  const SizedBox(height: 6),
+                  Text(
+                    titles[_step],
+                    style: const TextStyle(
+                      fontSize: 24,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Positioned(
-                    left: 20,
-                    top: 136,
-                    width: 353,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '기숙사 세탁물 관리 시스템',
-                          style: TextStyle(
-                            color: context.jhy.brandText,
-                            fontSize: 18,
-                            height: 1,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          titles[_step],
-                          style: const TextStyle(
-                            fontSize: 24,
-                            height: 1,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        AnimatedSwitcher(
-                          duration: jhyMotion(context, 180),
-                          child: _buildSignupFields(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 725,
-                    child: Center(
-                      child: TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Text.rich(
-                          TextSpan(
-                            text: '만약 계정이 있으신가요? ',
-                            style: TextStyle(
-                              color: context.jhy.secondaryText,
-                              fontSize: 14,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: '로그인',
-                                style: TextStyle(
-                                  color: context.jhy.brandText,
-                                  decoration: TextDecoration.underline,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: 22,
-                    top: 763,
-                    width: 349,
-                    height: 57,
-                    child: PressableScale(
-                      enabled: !_busy,
-                      child: FilledButton(
-                        key: const Key('signupNext'),
-                        onPressed: _busy ? null : _next,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: JhyColors.purple,
-                          disabledBackgroundColor: JhyColors.purple,
-                          disabledForegroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                        ),
-                        child: Text(
-                          _step == 3 ? '인증 하기' : '다음',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: 32,
-                    child: FigmaHomeIndicator(),
+                  const SizedBox(height: 28),
+                  AnimatedSwitcher(
+                    duration: jhyMotion(context, 180),
+                    child: _buildSignupFields(),
                   ),
                 ],
               ),
             ),
-          ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 725,
+              child: Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text.rich(
+                    TextSpan(
+                      text: '만약 계정이 있으신가요? ',
+                      style: TextStyle(
+                        color: context.jhy.secondaryText,
+                        fontSize: 14,
+                      ),
+                      children: [
+                        TextSpan(
+                          text: '로그인',
+                          style: TextStyle(
+                            color: context.jhy.brandText,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 22,
+              top: 763,
+              width: 349,
+              height: 57,
+              child: PressableScale(
+                enabled: !_busy,
+                child: FilledButton(
+                  key: const Key('signupNext'),
+                  onPressed: _busy ? null : _next,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: JhyColors.purple,
+                    disabledBackgroundColor: JhyColors.purple,
+                    disabledForegroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                  ),
+                  child: Text(
+                    _step == 3 ? '인증 하기' : '다음',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 32,
+              child: FigmaHomeIndicator(),
+            ),
+          ],
         ),
       ),
     );
@@ -810,6 +792,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     hint: '인증번호를 입력해주세요',
                     controller: _code,
                     keyboardType: TextInputType.number,
+                    inputFormatters: codeInputFormatters,
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -893,10 +876,7 @@ class _SignupSelectField extends StatelessWidget {
             width: 24,
             height: 24,
           ),
-          hint: Text(
-            '선택해 주세요',
-            style: TextStyle(color: context.jhy.authHint),
-          ),
+          hint: Text('선택해 주세요', style: TextStyle(color: context.jhy.authHint)),
           dropdownColor: context.jhy.raised,
           // 글자색을 정하지 않으면 라이트 모드에서 흰 글자가 되어 보이지 않는다.
           style: TextStyle(
@@ -923,6 +903,12 @@ class _SignupSelectField extends StatelessWidget {
   );
 }
 
+/// 인증번호 칸: 메일에서 복사해 붙여 넣은 공백이나 줄바꿈은 지우고 숫자 6자리만 남긴다.
+final codeInputFormatters = <TextInputFormatter>[
+  FilteringTextInputFormatter.digitsOnly,
+  LengthLimitingTextInputFormatter(6),
+];
+
 class _SignupTextField extends StatefulWidget {
   const _SignupTextField({
     required this.fieldKey,
@@ -933,6 +919,7 @@ class _SignupTextField extends StatefulWidget {
     this.obscure = false,
     this.fieldHeight = 48,
     this.keyboardType,
+    this.inputFormatters,
     this.errorText,
     this.successText,
   });
@@ -944,6 +931,7 @@ class _SignupTextField extends StatefulWidget {
   final bool obscure;
   final double fieldHeight;
   final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
 
   /// 칸 아래 빨간 안내. 있으면 테두리도 빨갛게 바뀐다.
   final String? errorText;
@@ -973,6 +961,7 @@ class _SignupTextFieldState extends State<_SignupTextField> {
           key: widget.fieldKey,
           controller: widget.controller,
           keyboardType: widget.keyboardType,
+          inputFormatters: widget.inputFormatters,
           obscureText: _obscure,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
           decoration: _signupInputDecoration(
@@ -1367,6 +1356,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       hint: '메일로 받은 인증번호',
                       controller: _code,
                       keyboardType: TextInputType.number,
+                      inputFormatters: codeInputFormatters,
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -1579,160 +1569,151 @@ class _FixedAuthFlow extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.jhy.authBackground,
     resizeToAvoidBottomInset: false,
-    body: LayoutBuilder(
-      builder: (context, constraints) => Center(
-        child: FittedBox(
-          alignment: Alignment.topCenter,
-          fit: BoxFit.scaleDown,
-          child: SizedBox(
-            width: 393,
-            height: 852,
-            child: Stack(
+    body: DesignCanvas(
+      minHeight: 852,
+      builder: (context, _, _) => Stack(
+        children: [
+          const FigmaStatusBar(),
+          Positioned(
+            left: 12,
+            top: 52,
+            width: 32,
+            height: 32,
+            child: IconButton(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              onPressed: onBack,
+              icon: RotatedBox(
+                quarterTurns: 2,
+                child: SvgPicture.asset(
+                  'assets/figma/signup_back.svg',
+                  colorFilter: ColorFilter.mode(
+                    context.jhy.emphasis,
+                    BlendMode.srcIn,
+                  ),
+                  width: 16,
+                  height: 32,
+                ),
+              ),
+            ),
+          ),
+          const Positioned(left: 306, top: 52, child: JhyWordmark()),
+          Positioned(
+            left: 20,
+            top: 119,
+            child: Row(
+              children: List.generate(
+                stepCount,
+                (index) => Container(
+                  width: 21,
+                  height: 5,
+                  margin: EdgeInsets.only(
+                    right: index == stepCount - 1 ? 0 : 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: index == step
+                        ? const Color(0xFF9E54F9)
+                        : context.jhy.text,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 20,
+            top: 141,
+            width: 353,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const FigmaStatusBar(),
-                Positioned(
-                  left: 12,
-                  top: 52,
-                  width: 32,
-                  height: 32,
-                  child: IconButton(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    onPressed: onBack,
-                    icon: RotatedBox(
-                      quarterTurns: 2,
-                      child: SvgPicture.asset(
-                        'assets/figma/signup_back.svg',
-                        colorFilter: ColorFilter.mode(
-                          context.jhy.emphasis,
-                          BlendMode.srcIn,
-                        ),
-                        width: 16,
-                        height: 32,
-                      ),
-                    ),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    height: 1,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const Positioned(left: 306, top: 52, child: JhyWordmark()),
-                Positioned(
-                  left: 20,
-                  top: 119,
-                  child: Row(
-                    children: List.generate(
-                      stepCount,
-                      (index) => Container(
-                        width: 21,
-                        height: 5,
-                        margin: EdgeInsets.only(
-                          right: index == stepCount - 1 ? 0 : 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: index == step
-                              ? const Color(0xFF9E54F9)
-                              : context.jhy.text,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      ),
-                    ),
+                const SizedBox(height: 8),
+                Text(
+                  description,
+                  style: TextStyle(
+                    color: context.jhy.secondaryText,
+                    fontSize: 16,
+                    height: 1.45,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                Positioned(
-                  left: 20,
-                  top: 141,
-                  width: 353,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          height: 1,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        description,
-                        style: TextStyle(
-                          color: context.jhy.secondaryText,
-                          fontSize: 16,
-                          height: 1.45,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 26),
-                      AnimatedSwitcher(
-                        duration: jhyMotion(context, 180),
-                        child: child,
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 26),
+                AnimatedSwitcher(
+                  duration: jhyMotion(context, 180),
+                  child: child,
                 ),
-                if (showLoginLink)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 725,
-                    child: Center(
-                      child: TextButton(
-                        onPressed: onLogin,
-                        child: Text.rich(
-                          TextSpan(
-                            text: '만약 계정이 있으신가요? ',
-                            style: TextStyle(
-                              color: context.jhy.secondaryText,
-                              fontSize: 14,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: '로그인',
-                                style: TextStyle(
-                                  color: context.jhy.brandText,
-                                  decoration: TextDecoration.underline,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                Positioned(
-                  left: 22,
-                  top: 763,
-                  width: 349,
-                  height: 57,
-                  child: FilledButton(
-                    onPressed: buttonEnabled ? onSubmit : null,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: JhyColors.purple,
-                      disabledBackgroundColor: JhyColors.purple,
-                      disabledForegroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                    ),
-                    child: Text(
-                      buttonLabel,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 32,
-                  child: FigmaHomeIndicator(),
-                ),
-                if (overlay != null) Positioned.fill(child: overlay!),
               ],
             ),
           ),
-        ),
+          if (showLoginLink)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 725,
+              child: Center(
+                child: TextButton(
+                  onPressed: onLogin,
+                  child: Text.rich(
+                    TextSpan(
+                      text: '만약 계정이 있으신가요? ',
+                      style: TextStyle(
+                        color: context.jhy.secondaryText,
+                        fontSize: 14,
+                      ),
+                      children: [
+                        TextSpan(
+                          text: '로그인',
+                          style: TextStyle(
+                            color: context.jhy.brandText,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            left: 22,
+            top: 763,
+            width: 349,
+            height: 57,
+            child: FilledButton(
+              onPressed: buttonEnabled ? onSubmit : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: JhyColors.purple,
+                disabledBackgroundColor: JhyColors.purple,
+                disabledForegroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(50),
+                ),
+              ),
+              child: Text(
+                buttonLabel,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 32,
+            child: FigmaHomeIndicator(),
+          ),
+          if (overlay != null) Positioned.fill(child: overlay!),
+        ],
       ),
     ),
   );
@@ -2071,6 +2052,7 @@ class _LoginCodeDialogState extends State<_LoginCodeDialog> {
               controller: _code,
               autofocus: true,
               keyboardType: TextInputType.number,
+              inputFormatters: codeInputFormatters,
               maxLength: 6,
               onSubmitted: (_) => _submit(),
               decoration: const InputDecoration(
@@ -2174,4 +2156,3 @@ class _AutoLoginCheck extends StatelessWidget {
     ),
   );
 }
-
