@@ -546,7 +546,13 @@ void main() {
       expect(find.text('황지후님 26.08.30  조회 13'), findsNothing);
       await tester.tap(find.textContaining('세탁실 이용 안내'));
       await tester.pumpAndSettle();
-      expect(find.text('세탁물은 빨리 가져가 주세요.'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('noticeDetail')),
+          matching: find.text('세탁물은 빨리 가져가 주세요.'),
+        ),
+        findsOneWidget,
+      );
       await closeApp(tester, app);
     });
 
