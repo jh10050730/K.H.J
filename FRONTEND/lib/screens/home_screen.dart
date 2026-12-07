@@ -690,106 +690,41 @@ class _LaundryMap extends StatelessWidget {
   }
 
   static List<_Cell> _rawCells(int room, {required bool front}) {
-    return List.generate(32, (index) {
-      final column = index % 4;
-      final row = index ~/ 4;
-      if (room == 0 && front) {
-        if (column == 0 && row <= 5 || column == 3 && row <= 5) {
-          return const _Cell.washer();
-        }
-        if (column == 0 && row == 6) {
-          return const _Cell.machine(2, _MachineState.using);
-        }
-        if (column == 0 && row == 7) {
-          return const _Cell.machine(1, _MachineState.unavailable);
-        }
-        if (column == 3 && row == 6) {
-          return const _Cell.machine(4, _MachineState.available);
-        }
-        if (column == 3 && row == 7) {
-          return const _Cell.machine(3, _MachineState.available);
-        }
-      }
-      if (room == 0 && !front) {
-        if (column == 0 && row == 0) {
-          return const _Cell.machine(9, _MachineState.using);
-        }
-        if (column == 0 && row == 3) {
-          return const _Cell.machine(8, _MachineState.using);
-        }
-        if (column == 0 && row == 5) {
-          return const _Cell.machine(7, _MachineState.using);
-        }
-        if (column == 0 && row == 6) {
-          return const _Cell.machine(6, _MachineState.using);
-        }
-        if (column == 0 && row < 7) return const _Cell.washer();
-        if (column == 0 && row == 7) {
-          return const _Cell.machine(5, _MachineState.using);
-        }
-        if (column == 3 && row == 0) {
-          return const _Cell.machine(13, _MachineState.using);
-        }
-        if (column == 3 && row >= 1 && row <= 4) return const _Cell.washer();
-        if (column == 3 && row == 5) {
-          return const _Cell.machine(12, _MachineState.using);
-        }
-        if (column == 3 && row == 6) {
-          return const _Cell.machine(11, _MachineState.using);
-        }
-        if (column == 3 && row == 7) {
-          return const _Cell.machine(10, _MachineState.using);
+    const columns = 4;
+    // 왼쪽 칸 = 왼쪽 벽, 오른쪽 칸 = 오른쪽 벽, 가운데 두 칸 = 통로. 위가 계단 쪽.
+    int index(Wall wall, int row) =>
+        (row - 1) * columns + (wall == Wall.left ? 0 : columns - 1);
+    final floor = front ? 1 : 2;
+    if (kDryerSpots.any((spot) => spot.room == room)) {
+      final cells = List<_Cell>.generate(
+        columns * kMapRows,
+        (i) => i % columns == 1 || i % columns == 2
+            ? const _Cell.aisle()
+            : const _Cell.empty(),
+      );
+      if (floor == 1) {
+        for (final (washerRoom, wall, rows) in kWasherRows) {
+          if (washerRoom != room) continue;
+          for (final row in rows) {
+            cells[index(wall, row)] = const _Cell.washer();
+          }
         }
       }
-      if (room == 1 && front) {
-        if (column == 0 && row == 0) {
-          return const _Cell.machine(9, _MachineState.using);
-        }
-        if (column == 0 && (row == 1 || row == 2 || row == 4)) {
-          return const _Cell.washer();
-        }
-        if (column == 0 && row == 3) {
-          return const _Cell.machine(8, _MachineState.using);
-        }
-        if (column == 0 && row == 5) {
-          return const _Cell.machine(7, _MachineState.using);
-        }
-        if (column == 0 && row == 6) {
-          return const _Cell.machine(6, _MachineState.using);
-        }
-        if (column == 0 && row == 7) {
-          return const _Cell.machine(5, _MachineState.available);
-        }
-        if (column == 3 && row == 0) {
-          return const _Cell.machine(13, _MachineState.unavailable);
-        }
-        if (column == 3 && row >= 1 && row <= 4) return const _Cell.washer();
-        if (column == 3 && row == 5) {
-          return const _Cell.machine(12, _MachineState.available);
-        }
-        if (column == 3 && row == 6) {
-          return const _Cell.machine(11, _MachineState.using);
-        }
-        if (column == 3 && row == 7) {
-          return const _Cell.machine(10, _MachineState.using);
+      for (final spot in kDryerSpots) {
+        if (spot.room == room && spot.floor == floor) {
+          cells[index(spot.wall, spot.row)] = _Cell.machine(
+            spot.number,
+            _MachineState.unlinked,
+          );
         }
       }
-      if (room == 1 && !front) {
-        if (column == 3 && row <= 5) return const _Cell.washer();
-        if (column == 3 && row == 6) {
-          return const _Cell.machine(4, _MachineState.using);
-        }
-        if (column == 0 && row <= 5) return const _Cell.washer();
-        if (column == 0 && row == 6) {
-          return const _Cell.machine(2, _MachineState.using);
-        }
-        if (column == 0 && row == 7) {
-          return const _Cell.machine(1, _MachineState.using);
-        }
-        if (column == 3 && row == 7) {
-          return const _Cell.machine(3, _MachineState.using);
-        }
-      }
+      return cells;
+    }
+    // 여자 세탁실: 배치도를 받기 전까지 예전 시안 배치를 쓴다.
+    return List.generate(columns * kMapRows, (index) {
+      final column = index % columns;
+      final row = index ~/ columns;
+      if (column == 1 || column == 2) return const _Cell.aisle();
       if (room == 2 && front) {
         if ((column == 0 || column == 3) && row < 5) {
           return const _Cell.washer();
@@ -871,8 +806,7 @@ class _RoomPlate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    // 8줄 높이(약 314)가 들어가도록 위아래 여백을 잡는다. 19/18이면 마지막 줄이
-    // 약 3px 잘린다.
+    // 안쪽 높이 315에 9줄(실제 배치도의 가장 긴 벽)이 들어가도록 칸 높이를 잡는다.
     padding: const EdgeInsets.fromLTRB(24, 17, 23, 16),
     decoration: BoxDecoration(
       color: context.jhy.raised,
@@ -884,10 +818,11 @@ class _RoomPlate extends StatelessWidget {
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 4,
         crossAxisSpacing: 16.84,
-        mainAxisSpacing: 2.7,
-        childAspectRatio: 1,
+        mainAxisSpacing: 2.2,
+        // 칸 폭 약 36.9, 높이 약 32.9 → 9줄 + 간격 = 약 314.6
+        childAspectRatio: 1.12,
       ),
-      itemCount: 32,
+      itemCount: 4 * kMapRows,
       itemBuilder: (context, index) {
         final source = cells[index];
         // 배치(자리·번호)는 고정이고, 색은 서버 상태로 정한다.
@@ -908,6 +843,9 @@ class _Cell {
   const _Cell(this.number, this.state);
   const _Cell.empty() : this(0, _MachineState.empty);
   const _Cell.washer() : this(0, _MachineState.washer);
+
+  /// 가운데 통로(그리지 않는다).
+  const _Cell.aisle() : this(0, _MachineState.aisle);
   const _Cell.machine(int number, _MachineState state) : this(number, state);
 
   final int number;
@@ -916,6 +854,7 @@ class _Cell {
 
 enum _MachineState {
   empty,
+  aisle,
   washer,
   available,
   using,
@@ -937,6 +876,7 @@ class _MachineDot extends StatelessWidget {
 
   Color _color(BuildContext context) => switch (cell.state) {
     _MachineState.empty => context.jhy.mapEmpty,
+    _MachineState.aisle => Colors.transparent,
     _MachineState.washer => const Color(0xFF7E22F4),
     _MachineState.available => JhyColors.green,
     _MachineState.using => JhyColors.cyan,
@@ -950,7 +890,13 @@ class _MachineDot extends StatelessWidget {
     final label = cell.number == 0 ? '' : 'M${cell.number}';
     return Semantics(
       button: cell.number != 0,
-      label: cell.number == 0 ? '세탁기' : '$label 건조기',
+      excludeSemantics: cell.number == 0,
+      label: switch (cell.state) {
+        _ when cell.number != 0 => '$label 건조기',
+        _MachineState.washer => '세탁기',
+        _MachineState.aisle => null,
+        _ => '빈 자리',
+      },
       child: PressableScale(
         enabled: cell.number != 0,
         onTap: cell.number == 0 ? null : () => onTap(cell.number),
