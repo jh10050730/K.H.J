@@ -287,7 +287,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class _LoginField extends StatelessWidget {
+class _LoginField extends StatefulWidget {
   const _LoginField({
     required this.label,
     required this.controller,
@@ -305,59 +305,77 @@ class _LoginField extends StatelessWidget {
   final TextInputType? keyboardType;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        label,
-        style: const TextStyle(
-          fontSize: 16,
-          height: 1,
-          fontWeight: FontWeight.w500,
+  State<_LoginField> createState() => _LoginFieldState();
+}
+
+class _LoginFieldState extends State<_LoginField> {
+  // 비밀번호 칸은 처음에 가리고, 눈 버튼으로 보이기/숨기기를 바꾼다.
+  late bool _obscure = widget.obscure;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = widget.label;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 16,
+            height: 1,
+            fontWeight: FontWeight.w500,
+          ),
         ),
-      ),
-      const SizedBox(height: 8),
-      // 높이를 SizedBox로 고정하면 오류 문구가 칸 안을 차지해 칸이 납작해진다.
-      // 안쪽 여백으로 입력 칸을 48로 맞추고, 오류 문구는 칸 아래에 붙인다.
-      TextFormField(
-        key: fieldKey,
-        controller: controller,
-        obscureText: obscure,
-        keyboardType: keyboardType,
-        validator: validator,
-        style: const TextStyle(
-          fontSize: 18,
-          height: 1,
-          fontWeight: FontWeight.w500,
-        ),
-        decoration: InputDecoration(
-          hintText: '$label${_objectParticle(label)} 입력해 주세요',
-          hintStyle: TextStyle(
-            color: context.jhy.authLabel,
+        const SizedBox(height: 8),
+        // 높이를 SizedBox로 고정하면 오류 문구가 칸 안을 차지해 칸이 납작해진다.
+        // 안쪽 여백으로 입력 칸을 48로 맞추고, 오류 문구는 칸 아래에 붙인다.
+        TextFormField(
+          key: widget.fieldKey,
+          controller: widget.controller,
+          obscureText: _obscure,
+          keyboardType: widget.keyboardType,
+          validator: widget.validator,
+          style: const TextStyle(
             fontSize: 18,
             height: 1,
+            fontWeight: FontWeight.w500,
           ),
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 15,
-          ),
-          errorStyle: const TextStyle(fontSize: 12, height: 1),
-          filled: true,
-          fillColor: context.jhy.inputFill,
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            // .7이면 축소된 화면에서 위쪽 선이 흐려져 잘린 것처럼 보인다.
-            borderSide: BorderSide(color: context.jhy.authBorder),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: JhyColors.purple),
+          decoration: InputDecoration(
+            suffixIcon: widget.obscure
+                ? PasswordEyeButton(
+                    key: const Key('loginPasswordEye'),
+                    obscured: _obscure,
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  )
+                : null,
+            hintText: '$label${_objectParticle(label)} 입력해 주세요',
+            hintStyle: TextStyle(
+              color: context.jhy.authLabel,
+              fontSize: 18,
+              height: 1,
+            ),
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 15,
+            ),
+            errorStyle: const TextStyle(fontSize: 12, height: 1),
+            filled: true,
+            fillColor: context.jhy.inputFill,
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              // .7이면 축소된 화면에서 위쪽 선이 흐려져 잘린 것처럼 보인다.
+              borderSide: BorderSide(color: context.jhy.authBorder),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: JhyColors.purple),
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class SignupScreen extends StatefulWidget {
@@ -422,6 +440,7 @@ class _SignupScreenState extends State<SignupScreen> {
         return null;
       default:
         if (!isValidEmail(_email.text.trim())) return '이메일 형식이 올바르지 않아요.';
+        if (!isSchoolEmail(_email.text)) return kSchoolEmailMessage;
         if (!_countdown.running) {
           return _countdown.expired
               ? _CodeCountdown.expiredMessage
@@ -447,6 +466,10 @@ class _SignupScreenState extends State<SignupScreen> {
     if (_busy) return;
     if (!isValidEmail(_email.text.trim())) {
       setState(() => _error = '이메일 형식이 올바르지 않아요.');
+      return;
+    }
+    if (!isSchoolEmail(_email.text)) {
+      setState(() => _error = kSchoolEmailMessage);
       return;
     }
     setState(() {
@@ -1535,6 +1558,14 @@ class _PasswordChangeScreenState extends State<PasswordChangeScreen> {
 /// 이메일 형식 검사(서버 EmailStr과 비슷하게 도메인에 점이 있어야 한다).
 bool isValidEmail(String email) =>
     RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
+
+/// 가입할 수 있는 학교 이메일 도메인. 서버(ALLOWED_EMAIL_DOMAINS)가 실제로 막는다.
+const kSchoolEmailDomain = 'dsm.hs.kr';
+const kSchoolEmailMessage = '학교 이메일(@$kSchoolEmailDomain)만 사용할 수 있어요.';
+
+bool isSchoolEmail(String email) =>
+    isValidEmail(email) &&
+    email.trim().toLowerCase().endsWith('@$kSchoolEmailDomain');
 
 class _FixedAuthFlow extends StatelessWidget {
   const _FixedAuthFlow({

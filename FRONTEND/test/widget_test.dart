@@ -42,6 +42,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('로그인 비밀번호는 눈 버튼으로 보이거나 숨길 수 있다', (tester) async {
+    final app = await openApp(tester, loggedOut: true);
+    bool obscured() => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: find.byKey(const Key('loginPassword')),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .obscureText;
+    // 이메일 칸에는 눈 버튼이 없다.
+    expect(find.byKey(const Key('loginPasswordEye')), findsOneWidget);
+    expect(obscured(), isTrue);
+    expect(find.byTooltip('비밀번호 보기'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('loginPasswordEye')));
+    await tester.pump();
+    expect(obscured(), isFalse);
+    expect(find.byTooltip('비밀번호 숨기기'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('loginPasswordEye')));
+    await tester.pump();
+    expect(obscured(), isTrue);
+    await closeApp(tester, app);
+  });
+
   testWidgets('층 전환, 진행바 채움, 하단 바 크기와 로그아웃 영역', (tester) async {
     final app = await openApp(tester);
     expect(find.byKey(const Key('activeFloor1')), findsOneWidget);
@@ -669,7 +695,7 @@ void main() {
 
     await tester.enterText(
       find.byKey(const Key('signupEmail')),
-      'student@school.kr',
+      'student@dsm.hs.kr',
     );
     await tester.pump();
     final sendCode = find.byKey(const Key('sendSignupCode'));
@@ -705,9 +731,9 @@ void main() {
           .widget<TextFormField>(find.byKey(const Key('loginId')))
           .controller!
           .text,
-      'student@school.kr',
+      'student@dsm.hs.kr',
     );
-    expect(app.auth.calls, isNot(contains('login:student@school.kr')));
+    expect(app.auth.calls, isNot(contains('login:student@dsm.hs.kr')));
     await tester.enterText(find.byKey(const Key('loginPassword')), 'password1');
     await tester.tap(find.byKey(const Key('loginButton')));
     await tester.pumpAndSettle();
@@ -715,11 +741,11 @@ void main() {
     // 1학년 1반 1번 → 학번 1101, 이메일은 소문자로 서버에 보낸다.
     expect(app.auth.calls, [
       'me',
-      'sendSignupCode:student@school.kr',
-      'sendSignupCode:student@school.kr',
-      'verifySignupCode:student@school.kr:012345',
-      'signup:student@school.kr:황지후:1101:male',
-      'login:student@school.kr',
+      'sendSignupCode:student@dsm.hs.kr',
+      'sendSignupCode:student@dsm.hs.kr',
+      'verifySignupCode:student@dsm.hs.kr:012345',
+      'signup:student@dsm.hs.kr:황지후:1101:male',
+      'login:student@dsm.hs.kr',
       'me',
     ]);
     await closeApp(tester, app);
@@ -760,7 +786,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('signupNext')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('signupEmail')), 'a@b.kr');
+    // 학교 이메일이 아니면 서버에 요청하지 않고 바로 안내한다.
+    await tester.enterText(find.byKey(const Key('signupEmail')), 'a@gmail.com');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('sendSignupCode')));
+    await tester.pumpAndSettle();
+    expect(find.text('학교 이메일(@dsm.hs.kr)만 사용할 수 있어요.'), findsOneWidget);
+    expect(app.auth.calls, isNot(contains('sendSignupCode:a@gmail.com')));
+
+    await tester.enterText(find.byKey(const Key('signupEmail')), 'a@dsm.hs.kr');
     await tester.pump();
     await tester.tap(find.byKey(const Key('sendSignupCode')));
     await tester.pumpAndSettle();
