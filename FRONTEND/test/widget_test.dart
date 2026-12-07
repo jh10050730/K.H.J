@@ -688,9 +688,24 @@ void main() {
     expect(find.text('03:00'), findsOneWidget);
     await tester.tap(find.byKey(const Key('signupNext')));
     await tester.pumpAndSettle();
-    // 가입 직후 자동 로그인되어 메인 화면으로 간다.
+    // 가입해도 자동으로 로그인하지 않는다. 안내 후 로그인 화면으로 돌아가 직접 로그인한다.
+    expect(find.text('가입이 완료됐어요'), findsOneWidget);
+    expect(find.byKey(const Key('roomPager')), findsNothing);
+    await tester.tap(find.byKey(const Key('signupGoLogin')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('loginButton')), findsOneWidget);
+    expect(
+      tester
+          .widget<TextFormField>(find.byKey(const Key('loginId')))
+          .controller!
+          .text,
+      'student@school.kr',
+    );
+    expect(app.auth.calls, isNot(contains('login:student@school.kr')));
+    await tester.enterText(find.byKey(const Key('loginPassword')), 'password1');
+    await tester.tap(find.byKey(const Key('loginButton')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('roomPager')), findsOneWidget);
-    expect(find.text('가입이 완료됐어요'), findsNothing);
     // 1학년 1반 1번 → 학번 1101, 이메일은 소문자로 서버에 보낸다.
     expect(app.auth.calls, [
       'me',

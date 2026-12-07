@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 import 'core/api_client.dart';
+import 'core/models.dart';
+import 'core/time.dart';
 
 class JhyBrand extends StatelessWidget {
   const JhyBrand({super.key, this.small = false});
@@ -115,16 +117,10 @@ class _JhyFieldState extends State<JhyField> {
           decoration: InputDecoration(
             hintText: widget.hint,
             suffixIcon: widget.obscure
-                ? IconButton(
-                    tooltip: _obscure ? '비밀번호 보기' : '비밀번호 숨기기',
+                ? PasswordEyeButton(
+                    obscured: _obscure,
+                    color: context.jhy.muted,
                     onPressed: () => setState(() => _obscure = !_obscure),
-                    icon: Icon(
-                      _obscure
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      color: context.jhy.muted,
-                      size: 20,
-                    ),
                   )
                 : null,
           ),
@@ -132,6 +128,33 @@ class _JhyFieldState extends State<JhyField> {
       ],
     );
   }
+}
+
+/// 비밀번호 보기/숨기기 버튼. 아이콘은 작게(18) 두고 누르는 영역만 40으로 잡는다.
+class PasswordEyeButton extends StatelessWidget {
+  const PasswordEyeButton({
+    super.key,
+    required this.obscured,
+    required this.onPressed,
+    this.color,
+  });
+
+  final bool obscured;
+  final VoidCallback onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: obscured ? '비밀번호 보기' : '비밀번호 숨기기',
+    onPressed: onPressed,
+    iconSize: 18,
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+    icon: Icon(
+      obscured ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+      color: color ?? context.jhy.muted,
+    ),
+  );
 }
 
 class SectionIntro extends StatelessWidget {
@@ -492,15 +515,147 @@ class NoticeBody extends StatelessWidget {
     children: [
       if (imageUrl != null)
         Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: 16),
           child: NoticeImage(
             key: const Key('noticeImage'),
             url: imageUrl!,
             fit: BoxFit.fitWidth,
+            radius: 14,
           ),
         ),
-      Text(content, style: const TextStyle(height: 1.45)),
+      Text(
+        content,
+        style: TextStyle(fontSize: 15, height: 1.6, color: context.jhy.text),
+      ),
     ],
+  );
+}
+
+/// '고정' 작은 배지(홈에 고정된 공지).
+class NoticePinBadge extends StatelessWidget {
+  const NoticePinBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    decoration: BoxDecoration(
+      color: JhyColors.purple.withValues(alpha: .14),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.push_pin_rounded, size: 11, color: context.jhy.chipTintText),
+        const SizedBox(width: 3),
+        Text(
+          '고정',
+          style: TextStyle(
+            color: context.jhy.chipTintText,
+            fontSize: 11,
+            height: 1.1,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// 공지 내용 창(공지 탭·홈 공지 띠 공용). 여러 개면 차례로 보여 준다.
+Future<void> showNoticeDetail(BuildContext context, List<Notice> notices) =>
+    showJhyDialog<void>(
+      context: context,
+      builder: (dialogContext) => NoticeDetailDialog(notices: notices),
+    );
+
+class NoticeDetailDialog extends StatelessWidget {
+  const NoticeDetailDialog({required this.notices, super.key});
+
+  final List<Notice> notices;
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    key: const Key('noticeDetail'),
+    backgroundColor: context.jhy.raised,
+    surfaceTintColor: Colors.transparent,
+    insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 24, 22, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (i, notice) in notices.indexed) ...[
+                    if (i > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Divider(
+                          height: 1,
+                          color: context.jhy.noticeDivider,
+                        ),
+                      ),
+                    if (notice.pinned) ...[
+                      const NoticePinBadge(),
+                      const SizedBox(height: 10),
+                    ],
+                    Text(
+                      notice.title,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      kstDate(notice.createdAt),
+                      style: TextStyle(
+                        color: context.jhy.subtle,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    NoticeBody(
+                      content: notice.content,
+                      imageUrl: notice.imageUrl,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: SizedBox(
+              height: 48,
+              child: FilledButton(
+                key: const Key('noticeDetailClose'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: JhyColors.purple,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text(
+                  '확인',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 

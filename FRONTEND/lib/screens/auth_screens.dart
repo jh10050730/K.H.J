@@ -38,6 +38,22 @@ class _LoginScreenState extends State<LoginScreen> {
   /// 자동 로그인 체크(지난번 선택을 기억한다).
   late bool _remember = AppScope.of(context).state.autoLogin ?? false;
 
+  /// 회원가입을 마치면 가입한 이메일을 채우고 비밀번호를 입력받는다.
+  Future<void> _openSignup() async {
+    final email = await Navigator.of(context).push<String>(
+      JhyPageRoute<String>(
+        context: context,
+        builder: (_) => const SignupScreen(),
+      ),
+    );
+    if (email == null || !mounted) return;
+    setState(() {
+      _id.text = email;
+      _password.clear();
+      _error = null;
+    });
+  }
+
   Future<void> _login() async {
     if (_loading || !(_formKey.currentState?.validate() ?? false)) return;
     final session = AppScope.of(context).session;
@@ -198,12 +214,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Center(
                   child: TextButton(
                     key: const Key('openSignup'),
-                    onPressed: () => Navigator.of(context).push(
-                      JhyPageRoute<void>(
-                        context: context,
-                        builder: (_) => const SignupScreen(),
-                      ),
-                    ),
+                    onPressed: _openSignup,
                     child: Text.rich(
                       TextSpan(
                         text: '만약 계정이 없으시다면? ',
@@ -494,32 +505,27 @@ class _SignupScreenState extends State<SignupScreen> {
       if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
-    // 가입이 끝나면 바로 로그인해서 메인 화면으로 간다.
-    final session = AppScope.of(context).session;
+    // 가입만 하고 자동으로 로그인하지 않는다. 로그인 화면으로 돌아가 직접 로그인해야 끝난다.
     final navigator = Navigator.of(context);
-    final loginError = await session.login(email, _password.text);
-    if (loginError == null) {
-      navigator.popUntil((route) => route.isFirst);
-      return;
-    }
-    if (!mounted) return;
-    showJhyDialog<void>(
+    await showJhyDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
+        key: const Key('signupDoneDialog'),
         backgroundColor: context.jhy.surface,
         title: const Text('가입이 완료됐어요'),
-        content: const Text('이제 건조기 상태와 완료 알림을 확인할 수 있어요.'),
+        content: const Text('로그인 화면에서 방금 만든 계정으로 로그인해 주세요.'),
         actions: [
           TextButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              Navigator.of(context).pop();
-            },
+            key: const Key('signupGoLogin'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('로그인하러 가기'),
           ),
         ],
       ),
     );
+    // 로그인 화면에 가입한 이메일을 채워 준다.
+    navigator.pop(email);
   }
 
   @override
@@ -972,17 +978,10 @@ class _SignupTextFieldState extends State<_SignupTextField> {
             hint: widget.hint,
             error: widget.errorText != null,
             suffixIcon: widget.obscure
-                ? IconButton(
+                ? PasswordEyeButton(
+                    obscured: _obscure,
+                    color: context.jhy.authIcon,
                     onPressed: () => setState(() => _obscure = !_obscure),
-                    icon: SvgPicture.asset(
-                      'assets/figma/signup_eye.svg',
-                      colorFilter: ColorFilter.mode(
-                        context.jhy.authIcon,
-                        BlendMode.srcIn,
-                      ),
-                      width: 24,
-                      height: 24,
-                    ),
                   )
                 : null,
           ),

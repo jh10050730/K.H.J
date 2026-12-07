@@ -206,32 +206,14 @@ class _NoticeListState extends State<_NoticeList> {
     }
     return JhyListEntrance(
       child: ListView.separated(
-        padding: EdgeInsets.only(bottom: jhyNavClearance(context)),
+        padding: EdgeInsets.fromLTRB(4, 4, 4, jhyNavClearance(context)),
         itemCount: notices.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 24),
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (context, index) => JhyEntranceRow(
           index: index,
           child: _NoticeRow(
             notice: notices[index],
-            onTap: () => showJhyDialog<void>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                backgroundColor: context.jhy.raised,
-                title: Text(notices[index].title),
-                content: SingleChildScrollView(
-                  child: NoticeBody(
-                    content: notices[index].content,
-                    imageUrl: notices[index].imageUrl,
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    child: const Text('확인'),
-                  ),
-                ],
-              ),
-            ),
+            onTap: () => showNoticeDetail(context, [notices[index]]),
           ),
         ),
       ),
@@ -245,58 +227,79 @@ class _NoticeRow extends StatelessWidget {
   final Notice notice;
   final VoidCallback onTap;
 
+  /// 본문 첫 줄 미리보기(줄바꿈은 띄어쓰기로).
+  String get _preview => notice.content.replaceAll(RegExp(r'\s+'), ' ').trim();
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 53,
-    child: PressableScale(
+  Widget build(BuildContext context) => PressableScale(
+    child: Material(
+      color: context.jhy.raised,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Stack(
-          children: [
-            Positioned(
-              left: 8,
-              right: notice.imageUrl == null ? 8 : 64,
-              top: 6,
-              child: Text(
-                notice.pinned ? '📌 ${notice.title}' : notice.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 16,
-                  height: 1,
-                  fontWeight: FontWeight.w700,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (notice.pinned) ...[
+                      const NoticePinBadge(),
+                      const SizedBox(height: 8),
+                    ],
+                    Text(
+                      notice.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (_preview.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        _preview,
+                        key: const Key('noticePreview'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: context.jhy.secondaryText,
+                          fontSize: 13,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Text(
+                      kstDate(notice.createdAt),
+                      style: TextStyle(
+                        color: context.jhy.subtle,
+                        fontSize: 12,
+                        height: 1,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            Positioned(
-              left: 8,
-              top: 32,
-              child: Text(
-                kstDate(notice.createdAt),
-                style: TextStyle(
-                  color: context.jhy.subtle,
-                  fontSize: 12,
-                  height: 1,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            // 사진을 올린 공지만 오른쪽에 작은 사진을 보여 준다.
-            if (notice.imageUrl != null)
-              Positioned(
-                right: 8,
-                top: 3,
-                width: 46,
-                height: 47,
-                child: NoticeImage(
+              // 사진을 올린 공지만 오른쪽에 사진을 보여 준다.
+              if (notice.imageUrl != null) ...[
+                const SizedBox(width: 12),
+                NoticeImage(
                   key: const Key('noticeThumb'),
                   url: notice.imageUrl!,
-                  width: 46,
-                  height: 47,
-                  radius: 4,
+                  width: 64,
+                  height: 64,
+                  radius: 12,
                 ),
-              ),
-          ],
+              ],
+            ],
+          ),
         ),
       ),
     ),

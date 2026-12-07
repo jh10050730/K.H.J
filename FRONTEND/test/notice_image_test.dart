@@ -69,7 +69,15 @@ void main() {
     await tester.tap(find.text('공지 b'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('noticeImage')), findsOneWidget);
-    expect(find.text('본문 b'), findsOneWidget);
+    // 목록 카드에는 본문 미리보기가, 공지 창에는 본문 전체가 보인다.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('noticeDetail')),
+        matching: find.text('본문 b'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('noticePreview')), findsNWidgets(2));
     await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('공지 a'));

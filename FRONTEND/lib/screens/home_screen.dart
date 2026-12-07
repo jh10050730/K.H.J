@@ -1728,44 +1728,7 @@ class _HomeNoticeBanner extends StatelessWidget {
 
   final List<Notice> notices;
 
-  void _open(BuildContext context) => showJhyDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      backgroundColor: context.jhy.raised,
-      title: Text(notices.length == 1 ? notices.first.title : '공지사항'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (i, notice) in notices.indexed) ...[
-              if (i > 0) const Divider(height: 28),
-              if (notices.length > 1)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                    notice.title,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              NoticeBody(content: notice.content, imageUrl: notice.imageUrl),
-              const SizedBox(height: 6),
-              Text(
-                kstDate(notice.createdAt),
-                style: TextStyle(color: context.jhy.subtle, fontSize: 12),
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('확인'),
-        ),
-      ],
-    ),
-  );
+  void _open(BuildContext context) => showNoticeDetail(context, notices);
 
   @override
   Widget build(BuildContext context) {
