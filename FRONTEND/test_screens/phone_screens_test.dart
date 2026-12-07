@@ -72,7 +72,11 @@ void main() {
           Notice(
             id: 'n2',
             title: '세탁실 점검 안내',
-            content: '12월 10일 오전에 점검합니다.',
+            content:
+                '12월 10일 오전에 세탁실 건조기를 점검합니다.\n\n'
+                '점검 시간: 오전 9시 ~ 12시\n'
+                '대상: 남자 세탁실 1층, 2층 건조기 전체\n\n'
+                '점검 중에는 건조기를 쓸 수 없어요. 미리 세탁물을 찾아가 주세요.',
             pinned: false,
             createdAt: DateTime.utc(2026, 11, 28),
             updatedAt: DateTime.utc(2026, 11, 28),
@@ -112,6 +116,11 @@ void main() {
       await tester.tap(find.bySemanticsLabel('공지 및 알림'));
       await tester.pumpAndSettle();
       await shot(tester, '4_notice');
+      await tester.tap(find.text('세탁실 점검 안내'));
+      await tester.pumpAndSettle();
+      await shot(tester, '4b_notice_detail');
+      await tester.tap(find.byTooltip('뒤로 가기'));
+      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('마이페이지'));
       await tester.pumpAndSettle();
       await shot(tester, '5_my');

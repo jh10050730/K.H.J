@@ -568,7 +568,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('세탁실 이용 안내'), findsOneWidget);
       // 2026-12-01 15:00 UTC는 한국 시간으로 다음 날이다.
-      expect(find.text('26.12.02'), findsOneWidget);
+      expect(find.textContaining('26.12.02'), findsOneWidget);
       expect(find.text('황지후님 26.08.30  조회 13'), findsNothing);
       await tester.tap(find.textContaining('세탁실 이용 안내'));
       await tester.pumpAndSettle();

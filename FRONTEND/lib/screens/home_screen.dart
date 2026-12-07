@@ -13,6 +13,7 @@ import '../core/models.dart';
 import '../core/time.dart';
 import '../widgets.dart';
 import 'main_shell.dart';
+import 'notice_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({

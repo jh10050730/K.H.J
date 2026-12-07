@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 import 'core/api_client.dart';
-import 'core/models.dart';
-import 'core/time.dart';
 
 class JhyBrand extends StatelessWidget {
   const JhyBrand({super.key, this.small = false});
@@ -557,104 +555,6 @@ class NoticePinBadge extends StatelessWidget {
           ),
         ),
       ],
-    ),
-  );
-}
-
-/// 공지 내용 창(공지 탭·홈 공지 띠 공용). 여러 개면 차례로 보여 준다.
-Future<void> showNoticeDetail(BuildContext context, List<Notice> notices) =>
-    showJhyDialog<void>(
-      context: context,
-      builder: (dialogContext) => NoticeDetailDialog(notices: notices),
-    );
-
-class NoticeDetailDialog extends StatelessWidget {
-  const NoticeDetailDialog({required this.notices, super.key});
-
-  final List<Notice> notices;
-
-  @override
-  Widget build(BuildContext context) => Dialog(
-    key: const Key('noticeDetail'),
-    backgroundColor: context.jhy.raised,
-    surfaceTintColor: Colors.transparent,
-    insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 480),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 24, 22, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (i, notice) in notices.indexed) ...[
-                    if (i > 0)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 20),
-                        child: Divider(
-                          height: 1,
-                          color: context.jhy.noticeDivider,
-                        ),
-                      ),
-                    if (notice.pinned) ...[
-                      const NoticePinBadge(),
-                      const SizedBox(height: 10),
-                    ],
-                    Text(
-                      notice.title,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        height: 1.3,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      kstDate(notice.createdAt),
-                      style: TextStyle(
-                        color: context.jhy.subtle,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    NoticeBody(
-                      content: notice.content,
-                      imageUrl: notice.imageUrl,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: SizedBox(
-              height: 48,
-              child: FilledButton(
-                key: const Key('noticeDetailClose'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: JhyColors.purple,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
-                  '확인',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     ),
   );
 }

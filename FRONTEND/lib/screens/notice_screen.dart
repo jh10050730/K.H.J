@@ -197,23 +197,248 @@ class _NoticeListState extends State<_NoticeList> {
       );
     }
     if (notices.isEmpty) {
-      return Center(
-        child: Text(
-          '등록된 공지사항이 없어요.',
-          style: TextStyle(color: context.jhy.subtle),
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          children: [
+            const SizedBox(height: 120),
+            Icon(Icons.campaign_outlined, size: 44, color: context.jhy.subtle),
+            const SizedBox(height: 12),
+            Text(
+              '등록된 공지사항이 없어요.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.jhy.subtle),
+            ),
+          ],
         ),
       );
     }
-    return JhyListEntrance(
-      child: ListView.separated(
-        padding: EdgeInsets.fromLTRB(4, 4, 4, jhyNavClearance(context)),
-        itemCount: notices.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, index) => JhyEntranceRow(
-          index: index,
-          child: _NoticeRow(
-            notice: notices[index],
-            onTap: () => showNoticeDetail(context, [notices[index]]),
+    // 서버는 고정 공지를 먼저, 그다음 최신순으로 준다. 고정 공지가 있으면 두 묶음으로 나눈다.
+    final pinned = notices.where((n) => n.pinned).toList();
+    final others = notices.where((n) => !n.pinned).toList();
+    final rows = <Widget>[
+      _NoticeCount(total: notices.length),
+      if (pinned.isNotEmpty) ...[
+        const _NoticeSection(label: '고정 공지', icon: Icons.push_pin_rounded),
+        for (final notice in pinned) _card(notices, notice),
+        if (others.isNotEmpty)
+          const _NoticeSection(label: '전체 공지', icon: Icons.notes_rounded),
+      ],
+      for (final notice in others) _card(notices, notice),
+    ];
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: JhyListEntrance(
+        child: ListView.builder(
+          padding: EdgeInsets.fromLTRB(4, 0, 4, jhyNavClearance(context)),
+          itemCount: rows.length,
+          itemBuilder: (context, index) =>
+              JhyEntranceRow(index: index, child: rows[index]),
+        ),
+      ),
+    );
+  }
+
+  /// 카드를 누르면 공지 상세 화면으로 들어간다. 상세 화면에서 좌우로 넘겨 다른 공지도 본다.
+  Widget _card(List<Notice> all, Notice notice) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: NoticeCard(
+      notice: notice,
+      onTap: () =>
+          showNoticeDetail(context, all, initialIndex: all.indexOf(notice)),
+    ),
+  );
+}
+
+class _NoticeCount extends StatelessWidget {
+  const _NoticeCount({required this.total});
+
+  final int total;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+    child: Text.rich(
+      TextSpan(
+        text: '전체 ',
+        children: [
+          TextSpan(
+            text: '$total',
+            style: TextStyle(
+              color: context.jhy.brandText,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const TextSpan(text: '개'),
+        ],
+      ),
+      key: const Key('noticeCount'),
+      style: TextStyle(
+        color: context.jhy.secondaryText,
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+  );
+}
+
+class _NoticeSection extends StatelessWidget {
+  const _NoticeSection({required this.label, required this.icon});
+
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
+    child: Row(
+      children: [
+        Icon(icon, size: 15, color: context.jhy.brandText),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            color: context.jhy.emphasis,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// 최근 3일 안에 올라온 공지인지.
+bool _isNew(Notice notice, DateTime now) =>
+    now.toUtc().difference(notice.createdAt.toUtc()) < const Duration(days: 3);
+
+/// 'NEW' 작은 배지(최근 3일 안의 공지).
+class _NewBadge extends StatelessWidget {
+  const _NewBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('noticeNewBadge'),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    decoration: BoxDecoration(
+      color: JhyColors.purple,
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: const Text(
+      'NEW',
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: 10,
+        height: 1.1,
+        fontWeight: FontWeight.w800,
+        letterSpacing: .4,
+      ),
+    ),
+  );
+}
+
+/// 공지 목록 카드: 배지, 제목(2줄), 본문 미리보기(2줄), 날짜, 사진 썸네일.
+class NoticeCard extends StatelessWidget {
+  const NoticeCard({required this.notice, required this.onTap, super.key});
+
+  final Notice notice;
+  final VoidCallback onTap;
+
+  /// 본문 미리보기(줄바꿈은 띄어쓰기로).
+  String get _preview => notice.content.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final fresh = _isNew(notice, now);
+    return Semantics(
+      button: true,
+      label: '공지: ${notice.title}',
+      excludeSemantics: true,
+      child: PressableScale(
+        child: Material(
+          color: context.jhy.raised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: notice.pinned
+                  ? JhyColors.purple.withValues(alpha: .45)
+                  : context.jhy.bannerBorder,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 10, 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (notice.pinned || fresh) ...[
+                          Row(
+                            children: [
+                              if (notice.pinned) const NoticePinBadge(),
+                              if (notice.pinned && fresh)
+                                const SizedBox(width: 6),
+                              if (fresh) const _NewBadge(),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        Text(
+                          notice.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: context.jhy.emphasis,
+                            fontSize: 17,
+                            height: 1.35,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (_preview.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            _preview,
+                            key: const Key('noticePreview'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: context.jhy.secondaryText,
+                              fontSize: 13.5,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        _NoticeMeta(notice: notice, now: now, compact: true),
+                      ],
+                    ),
+                  ),
+                  // 사진을 올린 공지만 오른쪽에 사진을 보여 준다.
+                  if (notice.imageUrl != null) ...[
+                    const SizedBox(width: 12),
+                    NoticeImage(
+                      key: const Key('noticeThumb'),
+                      url: notice.imageUrl!,
+                      width: 76,
+                      height: 76,
+                      radius: 14,
+                    ),
+                  ],
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: context.jhy.subtle,
+                    size: 22,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -221,89 +446,405 @@ class _NoticeListState extends State<_NoticeList> {
   }
 }
 
-class _NoticeRow extends StatelessWidget {
-  const _NoticeRow({required this.notice, required this.onTap});
+/// 날짜(한국 시간)와 'n일 전'. 수정한 공지는 '수정됨'을 붙인다.
+class _NoticeMeta extends StatelessWidget {
+  const _NoticeMeta({
+    required this.notice,
+    required this.now,
+    this.compact = false,
+  });
 
   final Notice notice;
-  final VoidCallback onTap;
-
-  /// 본문 첫 줄 미리보기(줄바꿈은 띄어쓰기로).
-  String get _preview => notice.content.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final DateTime now;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => PressableScale(
-    child: Material(
-      color: context.jhy.raised,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-          child: Row(
+  Widget build(BuildContext context) {
+    final edited =
+        notice.updatedAt.difference(notice.createdAt) >
+        const Duration(minutes: 1);
+    final style = TextStyle(
+      color: context.jhy.subtle,
+      fontSize: compact ? 12 : 13,
+      height: 1.2,
+      fontWeight: FontWeight.w500,
+    );
+    return Row(
+      children: [
+        Icon(
+          Icons.calendar_today_rounded,
+          size: compact ? 12 : 14,
+          color: context.jhy.subtle,
+        ),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            [
+              compact ? kstDate(notice.createdAt) : kstLabel(notice.createdAt),
+              agoLabel(notice.createdAt, now),
+              if (edited) '수정됨',
+            ].join('  ·  '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 공지 상세 화면을 연다(공지 탭·홈 공지 띠 공용). [notices]가 여럿이면
+/// [initialIndex]부터 보여 주고 좌우로 넘기거나 아래 이전/다음 버튼으로 옮겨 간다.
+Future<void> showNoticeDetail(
+  BuildContext context,
+  List<Notice> notices, {
+  int initialIndex = 0,
+}) => Navigator.of(context).push(
+  JhyPageRoute<void>(
+    context: context,
+    builder: (_) => NoticeDetailScreen(
+      notices: notices,
+      initialIndex: initialIndex.clamp(0, notices.length - 1),
+    ),
+  ),
+);
+
+class NoticeDetailScreen extends StatefulWidget {
+  const NoticeDetailScreen({
+    required this.notices,
+    this.initialIndex = 0,
+    super.key,
+  });
+
+  final List<Notice> notices;
+  final int initialIndex;
+
+  @override
+  State<NoticeDetailScreen> createState() => _NoticeDetailScreenState();
+}
+
+class _NoticeDetailScreenState extends State<NoticeDetailScreen> {
+  late final _pages = PageController(initialPage: widget.initialIndex);
+  late int _index = widget.initialIndex;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _go(int index) => _pages.animateToPage(
+    index,
+    duration: jhyMotion(context, 280),
+    curve: Curves.easeOutCubic,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final notices = widget.notices;
+    return Scaffold(
+      key: const Key('noticeDetail'),
+      body: SafeArea(
+        child: Column(
+          children: [
+            ScreenHeader(
+              openDrawer: () => Navigator.of(context).pop(),
+              showBack: true,
+            ),
+            Expanded(
+              child: PageView.builder(
+                controller: _pages,
+                itemCount: notices.length,
+                onPageChanged: (index) => setState(() => _index = index),
+                itemBuilder: (context, index) =>
+                    _NoticeArticle(notice: notices[index]),
+              ),
+            ),
+            if (notices.length > 1)
+              _NoticePager(
+                index: _index,
+                count: notices.length,
+                previousTitle: _index > 0 ? notices[_index - 1].title : null,
+                nextTitle: _index < notices.length - 1
+                    ? notices[_index + 1].title
+                    : null,
+                onPrevious: () => _go(_index - 1),
+                onNext: () => _go(_index + 1),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 공지 한 편: 배지, 큰 제목, 날짜, 사진(누르면 크게), 본문(길게 눌러 복사).
+class _NoticeArticle extends StatelessWidget {
+  const _NoticeArticle({required this.notice});
+
+  final Notice notice;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final fresh = _isNew(notice, now);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 32),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (notice.pinned) ...[
-                      const NoticePinBadge(),
-                      const SizedBox(height: 8),
-                    ],
-                    Text(
-                      notice.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        height: 1.3,
-                        fontWeight: FontWeight.w700,
-                      ),
+              Row(
+                children: [
+                  Text(
+                    '공지사항',
+                    style: TextStyle(
+                      color: context.jhy.brandText,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
                     ),
-                    if (_preview.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        _preview,
-                        key: const Key('noticePreview'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: context.jhy.secondaryText,
-                          fontSize: 13,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    Text(
-                      kstDate(notice.createdAt),
-                      style: TextStyle(
-                        color: context.jhy.subtle,
-                        fontSize: 12,
-                        height: 1,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
+                  ),
+                  if (notice.pinned) ...[
+                    const SizedBox(width: 8),
+                    const NoticePinBadge(),
                   ],
+                  if (fresh) ...[const SizedBox(width: 6), const _NewBadge()],
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                notice.title,
+                key: const Key('noticeDetailTitle'),
+                style: TextStyle(
+                  color: context.jhy.emphasis,
+                  fontSize: 24,
+                  height: 1.35,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              // 사진을 올린 공지만 오른쪽에 사진을 보여 준다.
-              if (notice.imageUrl != null) ...[
-                const SizedBox(width: 12),
-                NoticeImage(
-                  key: const Key('noticeThumb'),
-                  url: notice.imageUrl!,
-                  width: 64,
-                  height: 64,
-                  radius: 12,
+              const SizedBox(height: 12),
+              _NoticeMeta(notice: notice, now: now),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Divider(height: 1, color: context.jhy.divider),
+              ),
+              if (notice.imageUrl != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: Semantics(
+                    button: true,
+                    label: '공지 사진 크게 보기',
+                    child: GestureDetector(
+                      onTap: () => _openImage(context, notice.imageUrl!),
+                      child: NoticeImage(
+                        key: const Key('noticeImage'),
+                        url: notice.imageUrl!,
+                        fit: BoxFit.fitWidth,
+                        radius: 16,
+                      ),
+                    ),
+                  ),
                 ),
-              ],
+              SelectableText(
+                notice.content,
+                key: const Key('noticeDetailBody'),
+                style: TextStyle(
+                  color: context.jhy.text,
+                  fontSize: 16,
+                  height: 1.75,
+                ),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// 사진을 화면 가득 띄운다. 두 손가락으로 키우고, 누르거나 닫기로 돌아온다.
+  void _openImage(BuildContext context, String url) =>
+      Navigator.of(context).push(
+        PageRouteBuilder<void>(
+          opaque: false,
+          barrierColor: Colors.black,
+          pageBuilder: (context, _, _) => Scaffold(
+            key: const Key('noticeImageViewer'),
+            backgroundColor: Colors.black,
+            body: Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    onTap: () => Navigator.of(context).pop(),
+                    child: InteractiveViewer(
+                      maxScale: 4,
+                      child: Center(
+                        child: NoticeImage(
+                          url: url,
+                          fit: BoxFit.contain,
+                          radius: 0,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: IconButton(
+                      tooltip: '닫기',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                        size: 28,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// 상세 화면 아래 이전/다음 공지 이동 막대.
+class _NoticePager extends StatelessWidget {
+  const _NoticePager({
+    required this.index,
+    required this.count,
+    required this.previousTitle,
+    required this.nextTitle,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int index;
+  final int count;
+  final String? previousTitle;
+  final String? nextTitle;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.jhy.surface,
+      border: Border(top: BorderSide(color: context.jhy.divider)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: _PagerButton(
+              key: const Key('noticePrevious'),
+              label: '이전 공지',
+              title: previousTitle,
+              onTap: previousTitle == null ? null : onPrevious,
+              alignEnd: false,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              '${index + 1} / $count',
+              key: const Key('noticePageIndicator'),
+              style: TextStyle(
+                color: context.jhy.secondaryText,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Expanded(
+            child: _PagerButton(
+              key: const Key('noticeNext'),
+              label: '다음 공지',
+              title: nextTitle,
+              onTap: nextTitle == null ? null : onNext,
+              alignEnd: true,
+            ),
+          ),
+        ],
+      ),
     ),
   );
+}
+
+class _PagerButton extends StatelessWidget {
+  const _PagerButton({
+    required this.label,
+    required this.title,
+    required this.onTap,
+    required this.alignEnd,
+    super.key,
+  });
+
+  final String label;
+  final String? title;
+  final VoidCallback? onTap;
+  final bool alignEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    // 첫 공지·마지막 공지에서는 갈 곳이 없으니 그쪽 버튼을 비워 둔다.
+    if (title == null) return const SizedBox.shrink();
+    final enabled = onTap != null;
+    final color = enabled ? context.jhy.emphasis : context.jhy.disabledText;
+    final arrow = Icon(
+      alignEnd ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+      color: color,
+      size: 22,
+    );
+    final text = Expanded(
+      child: Column(
+        crossAxisAlignment: alignEnd
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: context.jhy.subtle,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title ?? '없음',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: alignEnd ? TextAlign.end : TextAlign.start,
+            style: TextStyle(
+              color: color,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: title == null ? label : '$label: $title',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          child: Row(children: alignEnd ? [text, arrow] : [arrow, text]),
+        ),
+      ),
+    );
+  }
 }
 
 class _AlertList extends StatelessWidget {
