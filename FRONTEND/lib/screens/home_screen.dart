@@ -416,7 +416,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final machineState = _stateFor(_room, machine);
     if (widget.adminMode) {
       final adminStatus = state?.statusOf(dryer);
-      final deviceId = deviceIdFor(dryer);
+      final deviceId = state != null
+          ? state.deviceIdOf(dryer)
+          : deviceIdFor(dryer);
       final unavailable = adminStatus?.unavailable ?? false;
       return _AdminMachineDetail(
         navClearance: navClearance,

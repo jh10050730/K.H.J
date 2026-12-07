@@ -45,7 +45,8 @@ void main() {
     expect(m3.dy - m2.dy, closeTo(rowStep * 6, 1));
     // 2층 건조기는 2층 판을 앞으로 가져와야 보인다.
     expect(find.text('M12'), findsOneWidget); // 뒤 판에 흐리게 있다
-    await tester.tap(find.byKey(const Key('rearFloor')));
+    final rear = tester.getRect(find.byKey(const Key('rearFloor')));
+    await tester.tapAt(Offset(rear.right - 10, rear.center.dy));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('activeFloor2')), findsOneWidget);
     // 2층: M5 = 왼쪽 벽 1번 줄, M8 = 왼쪽 벽 9번 줄(출입구 쪽 끝).

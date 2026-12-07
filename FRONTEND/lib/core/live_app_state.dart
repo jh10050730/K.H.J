@@ -170,6 +170,9 @@ class LiveAppState extends ChangeNotifier {
 
   String? _idFor(DryerRef dryer) => _deviceIds[dryer.key];
 
+  /// 이 자리에 연결된 서버 장치 ID(없으면 미연결).
+  String? deviceIdOf(DryerRef dryer) => _idFor(dryer);
+
   DryerRef? _dryerFor(String deviceId) {
     for (final entry in _deviceIds.entries) {
       if (entry.value != deviceId) continue;

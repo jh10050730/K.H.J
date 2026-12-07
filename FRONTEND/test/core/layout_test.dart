@@ -3,16 +3,16 @@ import 'package:jhy_flutter_app/core/layout.dart';
 
 void main() {
   test('대응표에 있는 자리는 device_id를 돌려준다', () {
-    expect(deviceIdFor(const DryerRef(0, 1)), 'demo-01');
+    expect(deviceIdFor(const DryerRef(0, 1)), 'r1-left-1f-01');
   });
 
   test('대응표에 없는 자리는 null(미연결)이다', () {
-    expect(deviceIdFor(const DryerRef(0, 2)), isNull);
+    expect(deviceIdFor(const DryerRef(0, 13)), isNull);
     expect(deviceIdFor(const DryerRef(2, 1)), isNull);
   });
 
   test('device_id로 자리를 거꾸로 찾는다', () {
-    expect(dryerFor('demo-01'), const DryerRef(0, 1));
+    expect(dryerFor('r2-right-2f-08'), const DryerRef(1, 14));
     expect(dryerFor('zzz'), isNull);
   });
 

@@ -45,7 +45,8 @@ void main() {
   testWidgets('MY의 건조기 행에서 해당 세탁실과 상세 시트로 이동한다', (tester) async {
     final app = await openApp(tester);
     try {
-      const dryers = [DryerRef(0, 1), DryerRef(1, 4)];
+      // 제2세탁실 M10은 2층(왼쪽 벽 9번 줄)이다.
+      const dryers = [DryerRef(0, 1), DryerRef(1, 10)];
       final pager = find.byKey(const Key('roomPager'));
       final controller = tester.widget<PageView>(pager).controller!;
       app.state.favorites.addAll(dryers);

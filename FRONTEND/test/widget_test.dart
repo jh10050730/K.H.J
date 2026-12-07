@@ -350,29 +350,30 @@ void main() {
     testWidgets('일반 사용자 세탁실 탭과 스와이프는 같은 배치로 이동한다', (tester) async {
       final app = await openApp(tester);
 
+      // 1층에 보이는 건조기: 제1세탁실 M1~M4, 제2세탁실 M1~M5, 여자 세탁실 M2·M4·M6….
       expect(activeMachine('M4'), findsOneWidget);
-      expect(activeMachine('M9'), findsNothing);
+      expect(activeMachine('M5'), findsNothing);
 
       await tester.drag(
         find.byKey(const Key('roomPager')),
         const Offset(-320, 0),
       );
       await tester.pumpAndSettle();
-      expect(activeMachine('M9'), findsOneWidget);
-      expect(activeMachine('M4'), findsNothing);
+      expect(activeMachine('M5'), findsOneWidget);
+      expect(activeMachine('M6'), findsNothing);
 
       await tester.tap(find.byKey(const Key('roomTab2')));
       await tester.pumpAndSettle();
-      expect(activeMachine('M4'), findsOneWidget);
-      expect(activeMachine('M13'), findsNothing);
+      expect(activeMachine('M6'), findsOneWidget);
+      expect(activeMachine('M5'), findsNothing);
 
       await tester.drag(
         find.byKey(const Key('roomPager')),
         const Offset(320, 0),
       );
       await tester.pumpAndSettle();
-      expect(activeMachine('M9'), findsOneWidget);
-      expect(activeMachine('M4'), findsNothing);
+      expect(activeMachine('M5'), findsOneWidget);
+      expect(activeMachine('M6'), findsNothing);
       await closeApp(tester, app);
     });
   });

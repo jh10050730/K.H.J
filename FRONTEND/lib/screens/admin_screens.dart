@@ -388,7 +388,9 @@ class _AdminShellState extends State<AdminShell> {
     if (_overlay == _AdminOverlay.machineLog) {
       return AdminMachineLogScreen(
         machine: _activeMachine!.number,
-        deviceId: deviceIdFor(_activeMachine!),
+        deviceId: _services != null
+            ? _services!.state.deviceIdOf(_activeMachine!)
+            : deviceIdFor(_activeMachine!),
         onBack: _closeOverlay,
       );
     }
