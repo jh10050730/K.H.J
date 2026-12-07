@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from auth.auth_admin import is_admin
 from auth.auth_email import consume_email_verification, make_and_send_email_number
 from auth.auth_session import create_session
+from config import email_domain_allowed, school_email_message
 from database.connection import Create_db
 from models.users import Users
 from Schemas.login_schema import LoginCodeData, LoginResponse, loginData
@@ -57,6 +58,9 @@ def clear_login_failures(user: Users) -> None:
 
 def authenticate(login_data: loginData, db: Session) -> Users:
     email = str(login_data.email).lower()
+    if not email_domain_allowed(email):
+        # 계정이 있는지와 상관없이 같은 응답이라 가입 여부를 알려주지 않는다.
+        raise HTTPException(403, school_email_message())
     user = db.scalar(select(Users).where(Users.email == email).with_for_update())
     if user is None:
         password_hashing.verify(login_data.password, _dummy_hash)
