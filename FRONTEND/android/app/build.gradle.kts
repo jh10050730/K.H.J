@@ -1,8 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// 배포용 서명 키: android/key.properties(깃에 올리지 않음)가 있으면 그 키로, 없으면(CI 등) 디버그 키로 서명한다.
+// 앱 업데이트(덮어 설치)는 서명 키가 같아야 되므로, 사람들에게 나눠 줄 APK는 반드시 배포용 키로 만든다.
+val keyProperties = Properties()
+val keyPropertiesFile = rootProject.file("key.properties")
+if (keyPropertiesFile.exists()) keyPropertiesFile.inputStream().use { keyProperties.load(it) }
 
 android {
     namespace = "com.teamjhy.jhy_flutter_app"
@@ -26,12 +34,6 @@ android {
         versionName = flutter.versionName
     }
 
-    // 배포용 서명 키: android/key.properties(깃에 올리지 않음)가 있으면 그 키로, 없으면(CI 등) 디버그 키로 서명한다.
-    // 앱 업데이트(덮어 설치)는 서명 키가 같아야 되므로, 사람들에게 나눠 줄 APK는 반드시 배포용 키로 만든다.
-    val keyProperties = java.util.Properties().apply {
-        val file = rootProject.file("key.properties")
-        if (file.exists()) file.inputStream().use { load(it) }
-    }
     signingConfigs {
         if (keyProperties.isNotEmpty()) {
             create("release") {
