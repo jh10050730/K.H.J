@@ -240,8 +240,9 @@ class JhyPalette extends ThemeExtension<JhyPalette> {
     mapEmpty: Color(0xFFD8D8DF),
     mapUnlinked: Color(0xFF6E6E73),
     mapOnStatus: Color(0xFF111111),
-    sheetBorder: Color(0xFFD6D6DD),
-    adminSheetBorder: Color(0xFFD6D6DD),
+    // 유리 가장자리의 밝은 테두리
+    sheetBorder: Color(0xE6FFFFFF),
+    adminSheetBorder: Color(0xE6FFFFFF),
     sheetClose: Color(0xFF6E6E73),
     reportDisabledFill: Color(0xFFE5E5EA),
     errorSoft: Color(0xFFAF2020),
@@ -268,10 +269,11 @@ class JhyPalette extends ThemeExtension<JhyPalette> {
     sheetGradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
+      // 다크 모드와 같은 유리 느낌: 위쪽은 흐린 배경이 비치고 아래로 갈수록 불투명해진다.
       colors: [
-        Color(0xEBFFFFFF),
-        Color(0xF5FFFFFF),
-        Color(0xFAF5F5F7),
+        Color(0x8CFFFFFF),
+        Color(0xB8FCFCFE),
+        Color(0xEBF7F7FA),
         Color(0xFFF5F5F7),
       ],
       stops: [0, .45, .68, 1],
@@ -279,7 +281,7 @@ class JhyPalette extends ThemeExtension<JhyPalette> {
     adminSheetGradient: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [Color(0xF0F2E9FF), Color(0xF0E7F8FA), Color(0xFCF5F5F7)],
+      colors: [Color(0xB3F2E9FF), Color(0xB8E7F8FA), Color(0xEBF5F5F7)],
       stops: [0, .38, 1],
     ),
   );
