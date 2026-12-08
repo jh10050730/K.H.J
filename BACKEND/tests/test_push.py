@@ -132,7 +132,7 @@ def test_remove_only_own_token_and_account_deletion_cleans_up(client, users, db)
     assert client.request("DELETE", "/api/v1/users/me", json={"password": PASSWORD}).status_code == 200
     assert db.get(PushToken, TOKEN_B) is None
 
-@pytest.mark.parametrize("minutes, end_state, title", [(50, "completed", "건조 완료"), (10, "stopped", "작동 중단")])
+@pytest.mark.parametrize("minutes, end_state, title", [(50, "completed", "1번 건조기 건조가 끝났어요"), (10, "stopped", "1번 건조기 작동이 멈췄어요")])
 def test_run_end_notifies_the_subscriber_on_every_device(client, device, users, fcm, minutes, end_state, title):
     sent, _, oauth = fcm
     login(client)
@@ -146,7 +146,7 @@ def test_run_end_notifies_the_subscriber_on_every_device(client, device, users, 
     assert finish_run(client, users, minutes=minutes) == end_state
     assert sorted(message["token"] for message in sent) == sorted([TOKEN_A, TOKEN_B])
     message = sent[0]
-    assert message["notification"]["title"] == title and "1번 건조기" in message["notification"]["body"]
+    assert message["notification"]["title"] == title
     history_id = client.get("/api/v1/notifications").json()[0]["id"]  # finish_run이 users[0]으로 로그인해 둠
     assert all(item["data"] == {"type": "run_end", "device_id": "dryer-01", "state": end_state,
                                 "notification_id": history_id} for item in sent)
@@ -221,7 +221,7 @@ def test_my_subscriptions_list_until_the_run_ends(client, device, users):
     assert client.get("/api/v1/subscribe/list").json() == []
 
 
-@pytest.mark.parametrize("minutes, end_state, title", [(50, "completed", "건조 완료"), (10, "stopped", "작동 중단")])
+@pytest.mark.parametrize("minutes, end_state, title", [(50, "completed", "1번 건조기 건조가 끝났어요"), (10, "stopped", "1번 건조기 작동이 멈췄어요")])
 def test_run_end_is_kept_in_notification_history_even_without_push(client, device, users, db, monkeypatch,
                                                                      minutes, end_state, title):
     monkeypatch.delenv("FCM_SERVICE_ACCOUNT_JSON", raising=False)
@@ -231,7 +231,7 @@ def test_run_end_is_kept_in_notification_history_even_without_push(client, devic
     assert len(history) == 1
     item = history[0]
     assert item["type"] == "run_end" and item["device_id"] == "dryer-01" and item["state"] == end_state
-    assert item["title"] == title and "1번 건조기" in item["body"] and item["created_at"].endswith("Z")
+    assert item["title"] == title and item["body"] and item["created_at"].endswith("Z")
     assert item["read"] is False
     assert client.get("/api/v1/notifications", params={"limit": 0}).status_code == 422
     assert client.get("/api/v1/notifications", params={"limit": 101}).status_code == 422
@@ -283,3 +283,28 @@ def test_mark_notifications_read_by_id_or_all(client, device, users):
     assert client.post("/api/v1/notifications/read", json={}).json()["updated"] == 1
     assert [item["read"] for item in client.get("/api/v1/notifications").json()] == [True, True]
     assert client.post("/api/v1/notifications/read").json()["updated"] == 0
+
+
+def test_run_end_message_uses_the_app_map_name():
+    from services.push import run_end_message
+
+    assert run_end_message("completed", "r1-left-2f-07", "1세탁실 왼쪽 2층 7번") == (
+        "M-6 건조가 끝났어요", "남자 세탁실 1 · 사용 가능")
+    assert run_end_message("stopped", "r2-left-2f-05", "2세탁실 왼쪽 2층 5번") == (
+        "M-7 작동이 멈췄어요", "남자 세탁실 2 · 세탁물을 확인해 주세요")
+
+
+def test_server_dryer_numbers_match_the_app_map():
+    """알림의 M-번호는 앱 지도(kDeviceIds)와 같아야 한다."""
+    import re
+    from pathlib import Path
+
+    from services.dryer_layout import APP_NAMES
+
+    layout = Path(__file__).resolve().parents[2] / "FRONTEND" / "lib" / "core" / "layout.dart"
+    if not layout.is_file():
+        pytest.skip("FRONTEND이 없는 체크아웃")
+    rooms = {0: "남자 세탁실 1", 1: "남자 세탁실 2"}
+    app = {device_id: (rooms[int(room)], f"M-{number}")
+           for room, number, device_id in re.findall(r"'(\d+):(\d+)': '([^']+)'", layout.read_text(encoding="utf-8"))}
+    assert app == APP_NAMES

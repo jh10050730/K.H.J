@@ -22,6 +22,7 @@ from sqlalchemy import delete, select
 
 from database.connection import SessionLocal
 from models.push_token import PushToken
+from services.dryer_layout import app_name
 
 logger = logging.getLogger(__name__)
 
@@ -29,9 +30,10 @@ SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 FCM_URL = "https://fcm.googleapis.com/v1/projects/{project}/messages:send"
 DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token"
 
+# 앱이 스스로 띄우는 알림(live_app_state.dart의 _notifyEnded)과 같은 문구: 제목은 M-번호, 본문은 세탁실.
 RUN_END_MESSAGES = {
-    "completed": ("건조 완료", "{name} 건조가 끝났습니다. 빨래를 꺼내 주세요."),
-    "stopped": ("작동 중단", "{name}이(가) 작동을 멈췄습니다."),
+    "completed": ("{name} 건조가 끝났어요", "{room} · 사용 가능"),
+    "stopped": ("{name} 작동이 멈췄어요", "{room} · 세탁물을 확인해 주세요"),
 }
 
 _token_lock = Lock()
@@ -155,9 +157,13 @@ def notify_users(user_ids: Iterable[bytes], title: str, body: str, data: dict[st
     return sent
 
 
-def run_end_message(state: str, device_name: str) -> tuple[str, str]:
+def run_end_message(state: str, device_id: str, device_name: str) -> tuple[str, str]:
+    """배치도에 있는 건조기는 앱 지도 이름(M-3, 남자 세탁실 1)으로, 없으면 등록된 장치 이름으로 쓴다."""
     title, body = RUN_END_MESSAGES[state]
-    return title, body.format(name=device_name)
+    room, name = app_name(device_id) or (None, device_name)
+    if room is None:
+        body = "빨래를 꺼내 주세요." if state == "completed" else "세탁물을 확인해 주세요."
+    return title.format(name=name), body.format(room=room)
 
 
 def notify_run_end(device_id: str, device_name: str, state: str,
@@ -166,7 +172,7 @@ def notify_run_end(device_id: str, device_name: str, state: str,
     recipients는 (사용자 ID, 알림 이력 ID)이며, 이력 ID는 data.notification_id로 보낸다."""
     if state not in RUN_END_MESSAGES:
         return 0
-    title, body = run_end_message(state, device_name)
+    title, body = run_end_message(state, device_id, device_name)
     user_data = {user_id: {"notification_id": str(UUID(bytes=notification_id))}
                  for user_id, notification_id in recipients if notification_id}
     return notify_users([user_id for user_id, _ in recipients], title, body,

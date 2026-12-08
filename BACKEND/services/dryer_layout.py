@@ -50,3 +50,24 @@ DRYERS: tuple[DryerSpot, ...] = tuple(
     for (room, wall, floor), rows in _ROWS.items()
     for row in rows
 )
+
+# 앱 지도의 이름. 세탁실마다 1층 왼쪽·오른쪽, 2층 왼쪽·오른쪽 순서로 계단 쪽부터 M1, M2, …
+# 앱(FRONTEND/lib/core/layout.dart의 kDeviceIds)과 같은 번호여야 알림 문구와 지도가 맞는다.
+ROOM_NAMES = {1: "남자 세탁실 1", 2: "남자 세탁실 2"}
+
+
+def _app_numbers() -> dict[str, tuple[str, str]]:
+    names = {}
+    for room, room_name in ROOM_NAMES.items():
+        spots = sorted((s for s in DRYERS if s.room == room), key=lambda s: (s.floor, s.wall != "left", s.row))
+        for number, spot in enumerate(spots, start=1):
+            names[spot.device_id] = (room_name, f"M-{number}")
+    return names
+
+
+APP_NAMES: dict[str, tuple[str, str]] = _app_numbers()
+
+
+def app_name(device_id: str) -> tuple[str, str] | None:
+    """장치 ID → (세탁실 이름, M-번호). 배치도에 없는 장치는 None."""
+    return APP_NAMES.get(device_id)

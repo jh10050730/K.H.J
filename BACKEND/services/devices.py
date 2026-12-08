@@ -96,7 +96,7 @@ def apply_device_state(db: Session, device_id: str, data: Device_State,
         if new_state in IDLE_STATES:
             subscriptions = db.scalars(select(Subscribe).where(Subscribe.device_id == device_id)
                                        .with_for_update()).all()
-            message = run_end_message(new_state, device.device_name) if new_state in FINISHED_STATES else None
+            message = run_end_message(new_state, device_id, device.device_name) if new_state in FINISHED_STATES else None
             for subscription in subscriptions:
                 notification_id = None
                 if message:  # 앱 알림 탭에 남길 이력(푸시는 응답 뒤에 보낸다)
