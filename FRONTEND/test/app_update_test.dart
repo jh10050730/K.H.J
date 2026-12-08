@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jhy_flutter_app/core/app_update.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 Map<String, dynamic> release(
   String tag, {
@@ -44,6 +45,17 @@ Dio fakeGitHub(List<Map<String, dynamic>> releases, {bool fail = false}) {
 }
 
 void main() {
+  test('설정의 버전 정보는 설치된 앱 버전을 그대로 쓴다', () async {
+    PackageInfo.setMockInitialValues(
+      appName: 'K.H.J',
+      packageName: 'com.teamjhy.jhy_flutter_app',
+      version: '1.0.1',
+      buildNumber: '2',
+      buildSignature: '',
+    );
+    expect(await installedAppVersion(), '1.0.1');
+  });
+
   test('버전은 숫자 단위로 비교한다(1.0.10이 1.0.9보다 새 버전)', () {
     expect(compareVersions('1.0.10', '1.0.9'), greaterThan(0));
     expect(compareVersions('1.0.1', '1.0.1+2'), 0);

@@ -516,7 +516,7 @@ void main() {
         expect(app.state.reminderMinutes, minutes);
       }
 
-      final version = find.text('v1.0.0');
+      final version = find.byKey(const Key('appVersion'));
       await tester.ensureVisible(version);
       await tester.pumpAndSettle();
       expect(version.hitTestable(), findsOneWidget);

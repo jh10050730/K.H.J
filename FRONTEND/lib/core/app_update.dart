@@ -7,6 +7,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets.dart';
 
+/// 설치된 앱 버전(예: 1.0.1). 알 수 없으면 빈 문자열.
+Future<String> installedAppVersion() async {
+  try {
+    return (await PackageInfo.fromPlatform()).version;
+  } catch (_) {
+    return '';
+  }
+}
+
 /// 새 버전 안내: 앱을 켜면 GitHub 릴리스에서 최신 앱 버전을 확인하고, 더 새 버전이 있으면 내려받기를 권한다.
 ///
 /// 릴리스 규칙: 태그는 `app-v<버전>`(예: app-v1.0.2), 첨부 파일은 `.apk` 하나, 본문은 바뀐 점(앱에 그대로 보여 준다).

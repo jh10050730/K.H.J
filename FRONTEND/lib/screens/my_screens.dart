@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_theme.dart';
 import '../core/api_client.dart';
 import '../core/app_services.dart';
+import '../core/app_update.dart';
 import '../core/live_app_state.dart';
 import '../core/models.dart';
 import '../widgets.dart';
@@ -705,7 +706,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ],
                         accountDivider(context),
-                        const SettingsLink(label: '버전 정보', trailing: 'v1.0.0'),
+                        const _VersionLink(),
                       ],
                     ),
                   ),
@@ -887,6 +888,25 @@ class _SlidingSwitch extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 설치된 앱 버전(pubspec의 version). 새 버전 안내와 같은 값을 보여 준다.
+class _VersionLink extends StatelessWidget {
+  const _VersionLink();
+
+  static final Future<String> _version = installedAppVersion();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String>(
+    future: _version,
+    builder: (context, snapshot) => SettingsLink(
+      key: const Key('appVersion'),
+      label: '버전 정보',
+      trailing: snapshot.hasData && snapshot.data!.isNotEmpty
+          ? 'v${snapshot.data}'
+          : '',
+    ),
+  );
 }
 
 class SettingsLink extends StatelessWidget {
