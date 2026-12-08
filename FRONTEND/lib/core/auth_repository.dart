@@ -196,9 +196,16 @@ class ApiAuthRepository implements AuthRepository {
   Future<void> _result(String path, Map<String, Object?> body) async {
     final json = await api.post<Map<String, dynamic>>(path, body: body);
     if (json['success'] == false) {
-      throw ApiException(
-        (json['message'] ?? json['massage'] ?? '요청을 처리하지 못했어요.') as String,
-      );
+      final message =
+          (json['message'] ?? json['massage'] ?? '요청을 처리하지 못했어요.') as String;
+      throw ApiException(_codeMessages[message] ?? message);
     }
   }
+
+  /// 인증번호 확인 API의 짧은 문구를 무엇을 하면 되는지 알려 주는 문장으로 바꾼다.
+  static const _codeMessages = {
+    '인증 실패': '인증번호가 맞지 않아요. 계속 안 되면 재전송해 주세요.',
+    '시간 초과': '인증 시간이 만료됐어요. 다시 요청해 주세요.',
+    '이메일이 옳지 않습니다.': '이 이메일로 받은 인증번호가 없어요. 인증번호를 다시 받아 주세요.',
+  };
 }

@@ -61,6 +61,29 @@ void main() {
     await closeApp(tester, app);
   });
 
+  testWidgets('안드로이드 3버튼 내비게이션 바가 있어도 하단 버튼이 가려지지 않는다', (tester) async {
+    const size = Size(411, 914);
+    const navBar = 48.0;
+    await setPhone(tester, size);
+    tester.view.viewPadding = const FakeViewPadding(bottom: navBar * 3);
+    tester.view.padding = const FakeViewPadding(bottom: navBar * 3);
+    final app = await openApp(tester, loggedOut: true);
+    for (final key in ['loginButton', 'openSignup']) {
+      expect(
+        tester.getRect(find.byKey(Key(key))).bottom,
+        lessThanOrEqualTo(size.height - navBar),
+        reason: key,
+      );
+    }
+    await tester.tap(find.byKey(const Key('openSignup')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byKey(const Key('signupNext'))).bottom,
+      lessThanOrEqualTo(size.height - navBar),
+    );
+    await closeApp(tester, app);
+  });
+
   for (final MapEntry(key: name, value: size) in phones.entries) {
     testWidgets('$name: 로그인 화면이 폭에 꼭 맞고 넘치지 않는다', (tester) async {
       await setPhone(tester, size);

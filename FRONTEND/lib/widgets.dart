@@ -638,6 +638,15 @@ class DesignCanvas extends StatelessWidget {
   static double scaleFor(double maxWidth) =>
       math.min(maxWidth / width, maxScale);
 
+  /// 설계는 맨 아래 32만큼을 홈 표시줄 자리로 비워 둔다. 안드로이드 3버튼
+  /// 내비게이션 바처럼 그보다 높은 시스템 바가 있으면, 하단 버튼을 이만큼(설계 단위)
+  /// 올려야 바에 가리지 않는다. 바와 버튼 사이에는 8만큼 띄운다.
+  static double footerLift(BuildContext context, double scale) {
+    if (scale <= 0) return 0;
+    final inset = MediaQuery.viewPaddingOf(context).bottom / scale;
+    return math.max(0, inset + 8 - 32);
+  }
+
   /// [size] 화면에서 쓰는 (배율, 설계 단위 높이).
   static (double, double) layout(Size size, {double minHeight = 808}) {
     final scale = scaleFor(size.width);

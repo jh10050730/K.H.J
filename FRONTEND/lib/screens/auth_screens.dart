@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -94,7 +95,7 @@ class _LoginScreenState extends State<LoginScreen> {
       resizeToAvoidBottomInset: false,
       body: DesignCanvas(
         minHeight: 852,
-        builder: (context, canvasHeight, _) => Form(
+        builder: (context, canvasHeight, scale) => Form(
           key: _formKey,
           child: Stack(
             children: [
@@ -147,10 +148,66 @@ class _LoginScreenState extends State<LoginScreen> {
                           ? '비밀번호를 입력해 주세요.'
                           : null,
                     ),
+                    // 자동 로그인 줄과 오류 문구도 같은 세로 흐름에 둔다. 칸 아래 오류 문구가
+                    // 생겨 칸이 내려가도 겹치지 않고 함께 밀려 내려간다.
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Transform.translate(
+                          offset: const Offset(-8, 0),
+                          child: _AutoLoginCheck(
+                            value: _remember,
+                            onChanged: (value) =>
+                                setState(() => _remember = value),
+                          ),
+                        ),
+                        const Spacer(),
+                        // 좁은 폰에서는 줄을 넘치지 않도록 글자를 조금 줄인다.
+                        Flexible(
+                          flex: 100,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () => Navigator.of(context).push(
+                                JhyPageRoute<void>(
+                                  context: context,
+                                  builder: (_) => const ForgotPasswordScreen(),
+                                ),
+                              ),
+                              // 왼쪽 '자동 로그인' 줄(높이 44)과 글자 높이를 맞춘다.
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(48, 44),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text.rich(
+                                TextSpan(
+                                  text: '비밀번호를 잊으셨다면? ',
+                                  style: TextStyle(
+                                    color: context.jhy.secondaryText,
+                                    fontSize: 14,
+                                  ),
+                                  children: [
+                                    TextSpan(
+                                      text: '비밀번호 찾기',
+                                      style: TextStyle(
+                                        color: context.jhy.brandText,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     if (_error != null)
                       Padding(
                         key: const Key('loginError'),
-                        padding: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.only(left: 4, top: 4),
                         child: Text(
                           _error!,
                           style: TextStyle(
@@ -164,53 +221,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               Positioned(
-                left: 12,
-                top: 398,
-                child: _AutoLoginCheck(
-                  value: _remember,
-                  onChanged: (value) => setState(() => _remember = value),
-                ),
-              ),
-              Positioned(
-                right: 20,
-                top: 398,
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    JhyPageRoute<void>(
-                      context: context,
-                      builder: (_) => const ForgotPasswordScreen(),
-                    ),
-                  ),
-                  // 왼쪽 '자동 로그인' 줄(높이 44)과 글자 높이를 맞춘다.
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(48, 44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text.rich(
-                    TextSpan(
-                      text: '비밀번호를 잊으셨다면? ',
-                      style: TextStyle(
-                        color: context.jhy.secondaryText,
-                        fontSize: 14,
-                      ),
-                      children: [
-                        TextSpan(
-                          text: '비밀번호 찾기',
-                          style: TextStyle(
-                            color: context.jhy.brandText,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
                 left: 0,
                 right: 0,
-                top: canvasHeight - 126,
+                top:
+                    canvasHeight -
+                    126 -
+                    DesignCanvas.footerLift(context, scale),
                 child: Center(
                   child: TextButton(
                     key: const Key('openSignup'),
@@ -238,7 +254,8 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               Positioned(
                 left: 22,
-                top: canvasHeight - 89,
+                top:
+                    canvasHeight - 89 - DesignCanvas.footerLift(context, scale),
                 width: 349,
                 height: 57,
                 child: PressableScale(
@@ -420,7 +437,16 @@ class _SignupScreenState extends State<SignupScreen> {
     }
   }
 
+  /// 인증번호를 보낸 이메일. 이메일 칸을 고치면 그 번호는 쓸 수 없으니 바로 새로 보낼 수 있게 한다.
+  String? _sentEmail;
+
   void _refreshValidation() {
+    final sent = _sentEmail;
+    if (sent != null && _email.text.trim().toLowerCase() != sent) {
+      _sentEmail = null;
+      _countdown.stop();
+      _code.clear();
+    }
     if (mounted) setState(() {});
   }
 
@@ -476,11 +502,14 @@ class _SignupScreenState extends State<SignupScreen> {
       _busy = true;
       _error = null;
     });
+    final email = _email.text.trim().toLowerCase();
     try {
-      await AppScope.of(
-        context,
-      ).auth.sendSignupCode(_email.text.trim().toLowerCase());
-      if (mounted) _countdown.start();
+      await AppScope.of(context).auth.sendSignupCode(email);
+      if (mounted) {
+        _sentEmail = email;
+        _code.clear();
+        _countdown.start();
+      }
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } finally {
@@ -564,7 +593,7 @@ class _SignupScreenState extends State<SignupScreen> {
       resizeToAvoidBottomInset: false,
       body: DesignCanvas(
         minHeight: 852,
-        builder: (context, canvasHeight, _) => Stack(
+        builder: (context, canvasHeight, scale) => Stack(
           children: [
             const FigmaStatusBar(),
             Positioned(
@@ -653,7 +682,7 @@ class _SignupScreenState extends State<SignupScreen> {
             Positioned(
               left: 0,
               right: 0,
-              top: canvasHeight - 127,
+              top: canvasHeight - 127 - DesignCanvas.footerLift(context, scale),
               child: Center(
                 child: TextButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -680,7 +709,7 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
             Positioned(
               left: 22,
-              top: canvasHeight - 89,
+              top: canvasHeight - 89 - DesignCanvas.footerLift(context, scale),
               width: 349,
               height: 57,
               child: PressableScale(
@@ -833,7 +862,10 @@ class _SignupScreenState extends State<SignupScreen> {
                   height: 48,
                   child: FilledButton(
                     key: const Key('sendSignupCode'),
-                    onPressed: !_countdown.running && !_busy ? _sendCode : null,
+                    // 보낸 뒤 30초 동안만 막고, 그 뒤로는 유효 시간이 남아 있어도 재전송할 수 있다.
+                    onPressed: _countdown.canResend && !_busy
+                        ? _sendCode
+                        : null,
                     style: FilledButton.styleFrom(
                       padding: EdgeInsets.zero,
                       backgroundColor: const Color(0xFF9E54F9),
@@ -844,9 +876,9 @@ class _SignupScreenState extends State<SignupScreen> {
                       ),
                     ),
                     child: Text(
-                      _countdown.running
-                          ? _countdown.label
-                          : _countdown.expired
+                      !_countdown.canResend
+                          ? '${_countdown.resendWait}초'
+                          : _countdown.running || _countdown.expired
                           ? '재전송'
                           : '인증',
                       style: const TextStyle(
@@ -862,6 +894,7 @@ class _SignupScreenState extends State<SignupScreen> {
               error:
                   _error ??
                   (_countdown.expired ? _CodeCountdown.expiredMessage : null),
+              info: _countdown.running ? _countdown.remainingMessage : null,
             ),
           ],
         );
@@ -1026,14 +1059,17 @@ class _SignupTextFieldState extends State<_SignupTextField> {
 }
 
 class _FieldMessage extends StatelessWidget {
-  const _FieldMessage({this.error, this.success});
+  const _FieldMessage({this.error, this.success, this.info});
 
   final String? error;
   final String? success;
 
+  /// 오류도 성공도 아닌 회색 안내(예: 인증번호 남은 시간).
+  final String? info;
+
   @override
   Widget build(BuildContext context) {
-    final text = error ?? success;
+    final text = error ?? success ?? info;
     if (text == null) return const SizedBox(width: double.infinity);
     return Container(
       width: double.infinity,
@@ -1041,7 +1077,11 @@ class _FieldMessage extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          color: error != null ? context.jhy.redText : context.jhy.greenText,
+          color: error != null
+              ? context.jhy.redText
+              : success != null
+              ? context.jhy.greenText
+              : context.jhy.secondaryText,
           fontSize: 12,
           fontWeight: FontWeight.w500,
         ),
@@ -1055,6 +1095,9 @@ class _CodeCountdown {
   _CodeCountdown(this.onTick);
 
   static const limit = Duration(minutes: 3);
+
+  /// 서버는 같은 이메일로 30초에 한 번만 보낸다. 그 뒤로는 유효 시간이 남아 있어도 재전송할 수 있다.
+  static const resendDelay = Duration(seconds: 30);
   static const expiredMessage = '인증 시간이 만료됐어요. 다시 요청해 주세요.';
 
   final VoidCallback onTick;
@@ -1073,6 +1116,15 @@ class _CodeCountdown {
     final seconds = (_remaining % 60).toString().padLeft(2, '0');
     return '$minutes:$seconds';
   }
+
+  /// 재전송까지 남은 초. 0이면 지금 다시 보낼 수 있다.
+  int get resendWait =>
+      running ? math.max(0, _remaining - (limit - resendDelay).inSeconds) : 0;
+
+  bool get canResend => resendWait == 0;
+
+  /// 인증번호 칸 아래 안내: 남은 유효 시간.
+  String get remainingMessage => '인증번호를 보냈어요. 남은 시간 $label';
 
   void start() {
     _timer?.cancel();
@@ -1227,6 +1279,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         number: _studentNumber,
       );
       if (!mounted) return;
+      _code.clear();
       setState(() => _error = null);
       _countdown.start();
     } on ApiException catch (error) {
@@ -1392,8 +1445,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     height: 48,
                     child: FilledButton(
                       key: const Key('resendFindCode'),
-                      // 시간이 남아 있으면 남은 시간만 보여 주고, 끝나면 재전송한다.
-                      onPressed: _countdown.running || _busy ? null : _resend,
+                      // 보낸 뒤 30초가 지나면 유효 시간이 남아 있어도 재전송할 수 있다.
+                      onPressed: _countdown.canResend && !_busy
+                          ? _resend
+                          : null,
                       style: FilledButton.styleFrom(
                         padding: EdgeInsets.zero,
                         backgroundColor: const Color(0xFF9E54F9),
@@ -1404,7 +1459,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         ),
                       ),
                       child: Text(
-                        _countdown.running ? _countdown.label : '재전송',
+                        _countdown.canResend
+                            ? '재전송'
+                            : '${_countdown.resendWait}초',
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -1418,6 +1475,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 error:
                     _error ??
                     (_countdown.expired ? _CodeCountdown.expiredMessage : null),
+                info: _countdown.running ? _countdown.remainingMessage : null,
               ),
             ],
           ),
@@ -1606,7 +1664,7 @@ class _FixedAuthFlow extends StatelessWidget {
     resizeToAvoidBottomInset: false,
     body: DesignCanvas(
       minHeight: 852,
-      builder: (context, canvasHeight, _) => Stack(
+      builder: (context, canvasHeight, scale) => Stack(
         children: [
           const FigmaStatusBar(),
           Positioned(
@@ -1691,7 +1749,7 @@ class _FixedAuthFlow extends StatelessWidget {
             Positioned(
               left: 0,
               right: 0,
-              top: canvasHeight - 127,
+              top: canvasHeight - 127 - DesignCanvas.footerLift(context, scale),
               child: Center(
                 child: TextButton(
                   onPressed: onLogin,
@@ -1718,7 +1776,7 @@ class _FixedAuthFlow extends StatelessWidget {
             ),
           Positioned(
             left: 22,
-            top: canvasHeight - 89,
+            top: canvasHeight - 89 - DesignCanvas.footerLift(context, scale),
             width: 349,
             height: 57,
             child: FilledButton(

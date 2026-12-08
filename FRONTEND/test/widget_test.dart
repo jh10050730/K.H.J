@@ -701,9 +701,35 @@ void main() {
     final sendCode = find.byKey(const Key('sendSignupCode'));
     await tester.tap(sendCode);
     await tester.pump();
-    expect(find.text('03:00'), findsOneWidget);
+    expect(find.text('30초'), findsOneWidget);
+    expect(find.text('인증번호를 보냈어요. 남은 시간 03:00'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('02:59'), findsOneWidget);
+    expect(find.text('29초'), findsOneWidget);
+    expect(find.text('인증번호를 보냈어요. 남은 시간 02:59'), findsOneWidget);
+
+    // 30초가 지나면 유효 시간이 남아 있어도 재전송할 수 있다.
+    await tester.pump(const Duration(seconds: 29));
+    expect(find.text('재전송'), findsOneWidget);
+    await tester.tap(sendCode);
+    await tester.pump();
+    expect(find.text('30초'), findsOneWidget);
+    expect(find.text('인증번호를 보냈어요. 남은 시간 03:00'), findsOneWidget);
+
+    // 이메일을 고치면 이전 번호는 못 쓰니 바로 새로 보낼 수 있다.
+    await tester.enterText(
+      find.byKey(const Key('signupEmail')),
+      'student2@dsm.hs.kr',
+    );
+    await tester.pump();
+    expect(find.text('인증'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('signupEmail')),
+      'student@dsm.hs.kr',
+    );
+    await tester.pump();
+    await tester.tap(sendCode);
+    await tester.pump();
+    expect(find.text('30초'), findsOneWidget);
 
     // 3분이 지나면 만료 안내와 재전송 버튼이 나오고 다음으로 넘어갈 수 없다.
     await tester.pump(const Duration(minutes: 3));
@@ -717,7 +743,9 @@ void main() {
 
     await tester.tap(sendCode);
     await tester.pump();
-    expect(find.text('03:00'), findsOneWidget);
+    expect(find.text('30초'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('signupCode')), '012345');
+    await tester.pump();
     await tester.tap(find.byKey(const Key('signupNext')));
     await tester.pumpAndSettle();
     // 가입해도 자동으로 로그인하지 않는다. 안내 후 로그인 화면으로 돌아가 직접 로그인한다.
@@ -741,6 +769,9 @@ void main() {
     // 1학년 1반 1번 → 학번 1101, 이메일은 소문자로 서버에 보낸다.
     expect(app.auth.calls, [
       'me',
+      // 처음, 30초 뒤 재전송, 이메일을 고쳤다 되돌린 뒤, 만료 뒤 재전송
+      'sendSignupCode:student@dsm.hs.kr',
+      'sendSignupCode:student@dsm.hs.kr',
       'sendSignupCode:student@dsm.hs.kr',
       'sendSignupCode:student@dsm.hs.kr',
       'verifySignupCode:student@dsm.hs.kr:012345',
