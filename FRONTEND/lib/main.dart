@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
 import 'core/app_services.dart';
+import 'core/app_update.dart';
 import 'screens/admin_screens.dart';
 import 'screens/auth_screens.dart';
 import 'screens/main_shell.dart';
@@ -16,6 +17,13 @@ Future<void> main() async {
   final services = await AppServices.create();
   unawaited(services.session.restore());
   runApp(JhyApp(services: services));
+  // 시작 화면이 지나간 뒤 새 버전이 있는지 한 번 확인한다(없거나 실패하면 아무것도 띄우지 않는다).
+  unawaited(
+    Future<void>.delayed(
+      const Duration(seconds: 3),
+      () => AppUpdater().checkAndPrompt(services.navigatorKey),
+    ),
+  );
 }
 
 class JhyApp extends StatelessWidget {

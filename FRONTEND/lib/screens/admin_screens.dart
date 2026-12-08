@@ -635,7 +635,7 @@ class AdminNoticeScreen extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        error!,
+                        keepWords(error!),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: context.jhy.redText),
                       ),
@@ -717,7 +717,7 @@ class AdminNoticeScreen extends StatelessWidget {
             left: 20,
             top: 113,
             child: Text(
-              '삭제할 공지의 휴지통 버튼을 눌러주세요.',
+              keepWords('삭제할 공지의 휴지통 버튼을 눌러주세요.'),
               style: TextStyle(color: context.jhy.redText, fontSize: 11),
             ),
           ),
@@ -1012,7 +1012,7 @@ class _AdminWriteScreenState extends State<AdminWriteScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: context.jhy.surface,
         title: const Text('작성 중인 글이 사라져요'),
-        content: Text(question ?? '작성을 그만둘까요?'),
+        content: Text(keepWords(question ?? '작성을 그만둘까요?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -1426,7 +1426,7 @@ class AdminInquiryDetailScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              inquiry.title,
+              keepWords(inquiry.title),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
@@ -1455,7 +1455,7 @@ class AdminInquiryDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      inquiry.content,
+                      keepWords(inquiry.content),
                       style: const TextStyle(
                         fontSize: 15,
                         height: 1.35,
@@ -1599,7 +1599,7 @@ class _AdminMachineLogScreenState extends State<AdminMachineLogScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          _error ?? '불러오는 중이에요…',
+                          keepWords(_error ?? '불러오는 중이에요…'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: _error == null
@@ -1936,7 +1936,7 @@ Future<void> _showAdminErrorDialog(
             ),
             const SizedBox(height: 15),
             Text(
-              title,
+              keepWords(title),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: dialogContext.jhy.redText,
@@ -1946,7 +1946,7 @@ Future<void> _showAdminErrorDialog(
             ),
             const SizedBox(height: 13),
             Text(
-              body,
+              keepWords(body),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: dialogContext.jhy.secondaryText,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jhy_flutter_app/widgets.dart';
 import 'package:jhy_flutter_app/app_theme.dart';
 import 'package:jhy_flutter_app/core/api_client.dart';
 import 'package:jhy_flutter_app/core/live_app_state.dart';
@@ -196,7 +197,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('서버에서 접수를 거절했어요.'), findsOneWidget);
+    expect(find.text(keepWords('서버에서 접수를 거절했어요.')), findsOneWidget);
     expect(find.text('버튼이 동작하지 않아요.'), findsOneWidget);
     expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
     expect(app.state.isReported(dryer), isFalse);

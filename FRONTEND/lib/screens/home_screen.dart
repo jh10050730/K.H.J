@@ -243,10 +243,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 right: 17,
                 top: 91 + shift,
                 child: Text(
-                  widget.userState?.loadError ??
-                      (widget.userState?.loading ?? false
-                          ? '건조기 상태를 불러오는 중이에요…'
-                          : '사용 가능한 세탁기를 확인하고 이용해보세요.'),
+                  keepWords(
+                    widget.userState?.loadError ??
+                        (widget.userState?.loading ?? false
+                            ? '건조기 상태를 불러오는 중이에요…'
+                            : '사용 가능한 세탁기를 확인하고 이용해보세요.'),
+                  ),
                   key: const Key('homeSubtitle'),
                   style: TextStyle(
                     color: widget.userState?.loadError != null
@@ -1180,7 +1182,7 @@ class _MachineDetail extends StatelessWidget {
                   child: KeyedSubtree(
                     key: ValueKey(_detailLabel),
                     child: Text(
-                      _detailLabel,
+                      keepWords(_detailLabel),
                       key: const Key('machineDetailDescription'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -1236,7 +1238,7 @@ class _MachineDetail extends StatelessWidget {
                           child: KeyedSubtree(
                             key: ValueKey(_progressLabel),
                             child: Text(
-                              _progressLabel,
+                              keepWords(_progressLabel),
                               key: const Key('machineProgressLabel'),
                               style: const TextStyle(
                                 color: Colors.black,
@@ -1445,7 +1447,7 @@ class _MachineReportDialogState extends State<_MachineReportDialog> {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  error,
+                  keepWords(error),
                   style: TextStyle(color: context.jhy.errorSoft),
                 ),
               ),

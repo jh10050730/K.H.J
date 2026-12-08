@@ -787,7 +787,7 @@ class KhjNotificationBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      notification.title,
+                      keepWords(notification.title),
                       style: TextStyle(
                         color: context.jhy.emphasis,
                         fontSize: 15,
@@ -798,7 +798,7 @@ class KhjNotificationBanner extends StatelessWidget {
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
                       Text(
-                        subtitle,
+                        keepWords(subtitle),
                         style: TextStyle(
                           color: context.jhy.muted,
                           fontSize: 12,

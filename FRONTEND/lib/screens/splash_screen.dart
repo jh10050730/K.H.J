@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
+import '../widgets.dart';
 import 'main_shell.dart';
 
 /// 앱을 켠 직후 로그인 상태를 확인하는 동안 보여 주는 화면.
@@ -142,7 +143,7 @@ class _LoadingSplashState extends State<LoadingSplash>
                     key: ValueKey(title),
                     children: [
                       Text(
-                        title,
+                        keepWords(title),
                         key: const Key('splashTitle'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -154,7 +155,7 @@ class _LoadingSplashState extends State<LoadingSplash>
                       if (detail != null) ...[
                         const SizedBox(height: 10),
                         Text(
-                          detail,
+                          keepWords(detail),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: palette.secondaryText,

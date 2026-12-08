@@ -26,11 +26,26 @@ android {
         versionName = flutter.versionName
     }
 
+    // 배포용 서명 키: android/key.properties(깃에 올리지 않음)가 있으면 그 키로, 없으면(CI 등) 디버그 키로 서명한다.
+    // 앱 업데이트(덮어 설치)는 서명 키가 같아야 되므로, 사람들에게 나눠 줄 APK는 반드시 배포용 키로 만든다.
+    val keyProperties = java.util.Properties().apply {
+        val file = rootProject.file("key.properties")
+        if (file.exists()) file.inputStream().use { load(it) }
+    }
+    signingConfigs {
+        if (keyProperties.isNotEmpty()) {
+            create("release") {
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 }

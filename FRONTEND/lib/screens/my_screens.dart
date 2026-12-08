@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app_theme.dart';
 import '../core/api_client.dart';
@@ -831,16 +830,7 @@ class _SettingSwitch extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              SvgPicture.asset(
-                value
-                    ? 'assets/figma/switch_on.svg'
-                    : 'assets/figma/switch_off.svg',
-                width: 44,
-                height: 26,
-                colorMapper: Theme.of(context).brightness == Brightness.light
-                    ? (value ? _lightSwitchOn : _lightSwitchOff)
-                    : null,
-              ),
+              _SlidingSwitch(value: value),
             ],
           ),
         ),
@@ -849,21 +839,54 @@ class _SettingSwitch extends StatelessWidget {
   );
 }
 
-final _lightSwitchOn = _SwitchTrackColor(JhyPalette.light.switchOn);
-final _lightSwitchOff = _SwitchTrackColor(JhyPalette.light.switchOff);
+/// 설정 토글: 누르면 동그라미가 미끄러지고 바탕색이 서서히 바뀐다(시안 switch_on/off.svg와 같은 모양·색).
+/// 동작 줄이기 설정이면 jhyMotion이 0이 되어 바로 바뀐다.
+class _SlidingSwitch extends StatelessWidget {
+  const _SlidingSwitch({required this.value});
 
-class _SwitchTrackColor extends ColorMapper {
-  const _SwitchTrackColor(this.track);
+  final bool value;
 
-  final Color track;
+  static const _width = 44.0;
+  static const _height = 26.0;
+  static const _inset = 3.0;
 
   @override
-  Color substitute(
-    String? id,
-    String elementName,
-    String attributeName,
-    Color color,
-  ) => elementName == 'rect' && attributeName == 'fill' ? track : color;
+  Widget build(BuildContext context) {
+    final duration = jhyMotion(context, 200);
+    const curve = Curves.easeOutCubic;
+    return AnimatedContainer(
+      key: const Key('settingSwitchTrack'),
+      duration: duration,
+      curve: curve,
+      width: _width,
+      height: _height,
+      padding: const EdgeInsets.all(_inset),
+      decoration: BoxDecoration(
+        color: value ? JhyPalette.light.switchOn : JhyPalette.light.switchOff,
+        borderRadius: BorderRadius.circular(_height / 2),
+      ),
+      child: AnimatedAlign(
+        duration: duration,
+        curve: curve,
+        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          width: _height - _inset * 2,
+          height: _height - _inset * 2,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .12),
+                blurRadius: 2,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class SettingsLink extends StatelessWidget {

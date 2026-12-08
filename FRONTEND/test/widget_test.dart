@@ -214,7 +214,7 @@ void main() {
       expect(find.text('알림 보내기'), findsNothing);
       expect(
         tester.widget<Text>(find.byKey(const Key('machineProgressLabel'))).data,
-        '사용 가능',
+        keepWords('사용 가능'),
       );
       await closeApp(tester, app);
     });
@@ -224,7 +224,7 @@ void main() {
       await tester.tap(find.text('M3'));
       await tester.pumpAndSettle();
       expect(find.text('현재 상태 : 미연결'), findsOneWidget);
-      expect(find.text('아직 서버에 연결되지 않았어요'), findsOneWidget);
+      expect(find.text(keepWords('아직 서버에 연결되지 않았어요')), findsOneWidget);
       expect(find.byKey(const Key('machineFavoriteButton')), findsNothing);
       final alert = tester.widget<FilledButton>(
         find.byKey(const Key('machineAlertButton')),
@@ -263,7 +263,10 @@ void main() {
           network: true,
         );
       final app = await openApp(tester, repo: repo);
-      expect(find.text('서버와 통신에 실패했어요. 인터넷 연결을 확인해 주세요.'), findsOneWidget);
+      expect(
+        find.text(keepWords('서버와 통신에 실패했어요. 인터넷 연결을 확인해 주세요.')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await closeApp(tester, app);
     });
@@ -275,14 +278,14 @@ void main() {
       await tester.tap(find.byKey(const Key('machineAlertButton')));
       await tester.pumpAndSettle();
       expect(app.repo.subscribed, ['demo-01']);
-      expect(find.text('완료 알림을 신청했어요.'), findsOneWidget);
+      expect(find.text(keepWords('완료 알림을 신청했어요.')), findsOneWidget);
       expect(find.text('K.H.J 건조기 알림 · 지금'), findsOneWidget);
       expect(find.text('알림 설정 해제하기'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('machineAlertButton')));
       await tester.pumpAndSettle();
       expect(app.repo.unsubscribed, ['demo-01']);
-      expect(find.text('완료 알림을 해제했어요.'), findsOneWidget);
+      expect(find.text(keepWords('완료 알림을 해제했어요.')), findsOneWidget);
       expect(find.text('알림 보내기'), findsOneWidget);
       await closeApp(tester, app);
     });
@@ -318,7 +321,7 @@ void main() {
       ];
       await app.state.refresh();
       await tester.pumpAndSettle();
-      expect(find.text('M-1 건조가 끝났어요'), findsOneWidget);
+      expect(find.text(keepWords('M-1 건조가 끝났어요')), findsOneWidget);
       expect(find.text('현재 상태 : 사용 가능'), findsOneWidget);
       expect(find.text('알림 보내기'), findsNothing);
 
@@ -1039,7 +1042,7 @@ void main() {
       expect(find.textContaining('김예준님'), findsOneWidget);
       await tester.tap(find.text('건조기가 고장 났어요'));
       await tester.pumpAndSettle();
-      expect(find.text('이상한 소리가 나요.'), findsOneWidget);
+      expect(find.text(keepWords('이상한 소리가 나요.')), findsOneWidget);
       await tester.tap(find.byKey(const Key('inquiryStatus_resolved')));
       await tester.pumpAndSettle();
       expect(admin.calls, ['inquiryStatus:i1:resolved']);
@@ -1060,7 +1063,7 @@ void main() {
       final app = await openAdmin(tester, admin: admin);
       await tester.tap(find.bySemanticsLabel('공지 및 알림'));
       await tester.pumpAndSettle();
-      expect(find.text('권한이 없습니다.'), findsOneWidget);
+      expect(find.text(keepWords('권한이 없습니다.')), findsOneWidget);
       admin.error = null;
       await tester.tap(find.byKey(const Key('adminReload')));
       await tester.pumpAndSettle();
@@ -1098,7 +1101,7 @@ void main() {
           );
       await tester.pumpWidget(shell(const ValueKey('a'), lookup: true));
       await tester.pumpAndSettle();
-      expect(find.text('건조기를 찾지 못했어요 (404)'), findsOneWidget);
+      expect(find.text(keepWords('건조기를 찾지 못했어요 (404)')), findsOneWidget);
       await tester.tap(find.byKey(const Key('adminLookupRetryButton')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('adminLookupRetryButton')), findsNothing);
@@ -1106,7 +1109,7 @@ void main() {
       await tester.pumpWidget(shell(const ValueKey('b'), server: true));
       await tester.pumpAndSettle();
       // 201은 성공 코드라 오해를 부르므로 문구에서 뺐다.
-      expect(find.text('서버와 통신하지 못했어요'), findsOneWidget);
+      expect(find.text(keepWords('서버와 통신하지 못했어요')), findsOneWidget);
       await tester.tap(find.byKey(const Key('adminRetryButton')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('adminRetryButton')), findsNothing);
