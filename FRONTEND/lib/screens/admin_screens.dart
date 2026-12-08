@@ -458,6 +458,9 @@ class _AdminShellState extends State<AdminShell> {
         body: LayoutBuilder(
           builder: (context, constraints) {
             // 폰 폭 전체를 쓴다. 태블릿처럼 아주 넓으면 가운데에 폰 폭만큼만 쓴다.
+            // 실제 폰은 시스템 상태 표시줄 높이만큼, 상태 표시줄이 없는 미리보기·테스트는 44만큼 비운다.
+            final systemTop = MediaQuery.viewPaddingOf(context).top;
+            final statusBar = systemTop > 0 ? systemTop : 44.0;
             final canvasWidth = constraints.maxWidth.clamp(
               0.0,
               DesignCanvas.width * DesignCanvas.maxScale,
@@ -468,17 +471,17 @@ class _AdminShellState extends State<AdminShell> {
                 height: constraints.maxHeight,
                 child: Stack(
                   children: [
-                    const Positioned(
+                    Positioned(
                       left: 0,
                       right: 0,
                       top: 0,
-                      height: 44,
-                      child: FigmaStatusBar(),
+                      height: statusBar,
+                      child: const FigmaStatusBar(),
                     ),
                     Positioned(
                       left: 0,
                       right: 0,
-                      top: 44,
+                      top: statusBar,
                       bottom: 0,
                       child: Stack(
                         fit: StackFit.expand,
@@ -1383,84 +1386,91 @@ class AdminInquiryDetailScreen extends StatelessWidget {
   final ValueChanged<String> onStatus;
 
   @override
-  Widget build(BuildContext context) => _AdminCanvas(
-    child: Stack(
+  Widget build(BuildContext context) => Padding(
+    // 아래 메뉴에 가리지 않게 메뉴 높이만큼 비운다. 내용이 길면 본문 칸 안에서 스크롤된다.
+    padding: EdgeInsets.fromLTRB(18, 6, 14, jhyNavClearance(context)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Positioned(
-          left: 18,
-          top: 6,
-          child: TextButton.icon(
-            onPressed: onBack,
-            style: TextButton.styleFrom(
-              foregroundColor: context.jhy.emphasis,
-              padding: EdgeInsets.zero,
+        Row(
+          children: [
+            TextButton.icon(
+              onPressed: onBack,
+              style: TextButton.styleFrom(
+                foregroundColor: context.jhy.emphasis,
+                padding: EdgeInsets.zero,
+              ),
+              icon: const Icon(Icons.chevron_left, size: 31),
+              label: const Text(
+                '문의사항',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              ),
             ),
-            icon: const Icon(Icons.chevron_left, size: 31),
-            label: const Text(
-              '문의사항',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            const Spacer(),
+            const Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: JhyWordmark(),
             ),
-          ),
+          ],
         ),
-        const Positioned(right: 22, top: 8, child: JhyWordmark()),
-        Positioned(
-          left: 24,
-          right: 14,
-          top: 93,
-          height: 52,
+        const SizedBox(height: 30),
+        Padding(
+          padding: const EdgeInsets.only(left: 6),
           child: Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(minHeight: 52),
             alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               border: Border.all(color: context.jhy.adminBorder),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
               inquiry.title,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
         ),
-        Positioned(
-          left: 24,
-          right: 14,
-          top: 162,
-          height: 340,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 18),
-            decoration: BoxDecoration(
-              border: Border.all(color: context.jhy.adminBorder),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${inquiry.reporter?.name ?? '알 수 없음'}님 · ${kstLabel(inquiry.createdAt)}'
-                    '${inquiry.deviceId == null ? '' : ' · ${inquiry.deviceId}'}',
-                    style: TextStyle(color: context.jhy.subtle, fontSize: 12),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    inquiry.content,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      height: 1.35,
-                      fontWeight: FontWeight.w500,
+        const SizedBox(height: 17),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 18),
+              decoration: BoxDecoration(
+                border: Border.all(color: context.jhy.adminBorder),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${inquiry.reporter?.name ?? '알 수 없음'}님 · ${kstLabel(inquiry.createdAt)}'
+                      '${inquiry.deviceId == null ? '' : ' · ${inquiry.deviceId}'}',
+                      style: TextStyle(color: context.jhy.subtle, fontSize: 12),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    Text(
+                      inquiry.content,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        height: 1.35,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-        Positioned(
-          left: 24,
-          right: 14,
-          top: 520,
+        const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.only(left: 6),
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -1679,85 +1689,82 @@ class AdminMyScreen extends StatelessWidget {
   final VoidCallback onLogout;
 
   @override
-  Widget build(BuildContext context) => _AdminCanvas(
-    child: Stack(
-      children: [
-        ScreenHeader(openDrawer: openDrawer),
-        const Positioned(
-          left: 22,
-          top: 70,
-          child: Text(
-            'MY',
-            style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
-          ),
-        ),
-        Positioned(
-          left: 22,
-          top: 136,
-          width: 350,
-          height: 90,
-          child: _AdminProfileCard(
-            name: AppScope.of(context).session.user?.name ?? '',
-            email: AppScope.of(context).session.user?.email ?? '',
-            onProfile: () => Navigator.of(context).push(
-              JhyPageRoute<void>(
-                context: context,
-                builder: (_) =>
-                    ProfileEditScreen(userState: AppScope.of(context).state),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ScreenHeader(openDrawer: openDrawer),
+      Expanded(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(22, 21, 22, jhyNavClearance(context)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'MY',
+                style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
               ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 22,
-          top: 246,
-          width: 350,
-          height: 198,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            decoration: BoxDecoration(
-              color: context.jhy.raised,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              children: [
-                _AdminMenuRow(label: '공지사항 작성', onTap: onWriteNotice),
-                _AdminMenuRow(label: '공지사항 삭제', onTap: onDeleteNotices),
-                _AdminMenuRow(label: '문의사항 내역', onTap: onOpenInquiries),
-                _AdminMenuRow(
-                  label: '비밀번호 변경',
-                  onTap: () => Navigator.of(context).push(
+              const SizedBox(height: 28),
+              SizedBox(
+                height: 90,
+                child: _AdminProfileCard(
+                  name: AppScope.of(context).session.user?.name ?? '',
+                  email: AppScope.of(context).session.user?.email ?? '',
+                  onProfile: () => Navigator.of(context).push(
                     JhyPageRoute<void>(
                       context: context,
-                      builder: (_) => const PasswordChangeScreen(),
+                      builder: (_) => ProfileEditScreen(
+                        userState: AppScope.of(context).state,
+                      ),
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
-        Positioned(
-          left: 22,
-          top: 489,
-          width: 350,
-          height: 40,
-          child: OutlinedButton(
-            key: const Key('adminLogoutButton'),
-            onPressed: onLogout,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: context.jhy.redText,
-              backgroundColor: const Color(0x1AFF0000),
-              side: BorderSide(color: context.jhy.redText),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
               ),
-            ),
-            child: const Text('로그아웃'),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  color: context.jhy.raised,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  children: [
+                    _AdminMenuRow(label: '공지사항 작성', onTap: onWriteNotice),
+                    _AdminMenuRow(label: '공지사항 삭제', onTap: onDeleteNotices),
+                    _AdminMenuRow(label: '문의사항 내역', onTap: onOpenInquiries),
+                    _AdminMenuRow(
+                      label: '비밀번호 변경',
+                      onTap: () => Navigator.of(context).push(
+                        JhyPageRoute<void>(
+                          context: context,
+                          builder: (_) => const PasswordChangeScreen(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 45),
+              SizedBox(
+                height: 40,
+                child: OutlinedButton(
+                  key: const Key('adminLogoutButton'),
+                  onPressed: onLogout,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: context.jhy.redText,
+                    backgroundColor: const Color(0x1AFF0000),
+                    side: BorderSide(color: context.jhy.redText),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: const Text('로그아웃'),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
-    ),
+      ),
+    ],
   );
 }
 
@@ -1842,7 +1849,9 @@ class _AdminMenuRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Expanded(
+  // 한 줄 높이를 정해 두어(예전 고정 상자 198 ÷ 4) 스크롤 안에서도 그대로 쌓인다.
+  Widget build(BuildContext context) => SizedBox(
+    height: 46.5,
     child: PressableScale(
       child: InkWell(
         onTap: onTap,
@@ -1871,16 +1880,6 @@ class _AdminMenuRow extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _AdminCanvas extends StatelessWidget {
-  const _AdminCanvas({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) =>
-      ClipRect(child: DesignCanvas(builder: (context, _, _) => child));
 }
 
 // 지금은 미리보기 플래그(showErrorOnStart)에서만 띄운다. 실제 통신 실패는

@@ -113,30 +113,33 @@ class _MainShellState extends State<MainShell> {
               0.0,
               DesignCanvas.width * DesignCanvas.maxScale,
             );
+            // 실제 폰은 시스템 상태 표시줄 높이만큼, 상태 표시줄이 없는 미리보기·테스트는 44만큼 비운다.
+            final systemTop = MediaQuery.viewPaddingOf(context).top;
+            final statusBar = systemTop > 0 ? systemTop : 44.0;
             return Center(
               child: SizedBox(
                 width: canvasWidth,
                 height: constraints.maxHeight,
                 child: Stack(
                   children: [
-                    const Positioned(
+                    Positioned(
                       left: 0,
                       right: 0,
                       top: 0,
-                      height: 44,
-                      child: FigmaStatusBar(),
+                      height: statusBar,
+                      child: const FigmaStatusBar(),
                     ),
                     Positioned(
                       left: 0,
                       right: 0,
-                      top: 44,
+                      top: statusBar,
                       bottom: 0,
                       child: JhyTabPages(index: _index, pages: pages),
                     ),
                     if (_index == 0)
                       Positioned(
                         left: 12,
-                        top: 44,
+                        top: statusBar,
                         width: 44,
                         height: 44,
                         child: _HeaderAction(onPressed: _openSettings),
@@ -192,7 +195,7 @@ class _MainShellState extends State<MainShell> {
                     Positioned(
                       left: 12,
                       right: 12,
-                      top: 50,
+                      top: statusBar + 6,
                       child: AnimatedSwitcher(
                         duration: jhyMotion(context, 260),
                         switchInCurve: Curves.easeOutCubic,

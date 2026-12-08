@@ -1068,6 +1068,9 @@ void main() {
       final app = await openAdmin(tester);
       await tester.tap(find.bySemanticsLabel('마이페이지'));
       await tester.pumpAndSettle();
+      // 테스트 화면(높이 600)은 짧아서 로그아웃 버튼이 아래 메뉴에 가린다. 스크롤해서 누른다.
+      await tester.drag(find.text('MY'), const Offset(0, -300));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('adminLogoutButton')));
       await tester.pumpAndSettle();
       expect(app.auth.calls, contains('logout'));

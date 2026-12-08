@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jhy_flutter_app/core/api_client.dart';
 import 'package:jhy_flutter_app/screens/auth_screens.dart';
 import 'package:jhy_flutter_app/widgets.dart';
 
@@ -85,19 +88,22 @@ void main() {
   });
 
   for (final MapEntry(key: name, value: size) in phones.entries) {
-    testWidgets('$name: 로그인 화면이 폭에 꼭 맞고 넘치지 않는다', (tester) async {
+    testWidgets('$name: 로그인·회원가입 화면이 폭에 맞게 놓이고 넘치지 않는다', (tester) async {
       await setPhone(tester, size);
       final app = await openApp(tester, loggedOut: true);
       expect(tester.takeException(), isNull);
-      final (scale, _) = DesignCanvas.layout(size, minHeight: 852);
+      // 반응형: 버튼은 좌우 20 여백을 둔 전체 폭(태블릿은 가운데 480 폭)이고 화면 안에 있다.
+      final width = math.min(size.width, 480.0) - 40;
       final button = tester.getRect(find.byKey(const Key('loginButton')));
-      // 디자인의 로그인 버튼(폭 349, 왼쪽 22)이 폰 폭에 비례해 놓인다.
-      expect(button.width, closeTo(349 * scale, 1.5));
-      final left = (size.width - DesignCanvas.width * scale) / 2;
-      expect(button.left, closeTo(left + 22 * scale, 1.5));
-      // 버튼이 화면 안에 있다(짧은 화면은 전체를 줄여 담는다).
-      expect(button.right, lessThanOrEqualTo(size.width));
+      expect(button.width, closeTo(width, 1));
+      expect(button.left, closeTo((size.width - width) / 2, 1));
       expect(button.bottom, lessThanOrEqualTo(size.height));
+      await tester.tap(find.byKey(const Key('openSignup')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final next = tester.getRect(find.byKey(const Key('signupNext')));
+      expect(next.width, closeTo(width, 1));
+      expect(next.bottom, lessThanOrEqualTo(size.height));
       await closeApp(tester, app);
     });
 
@@ -125,15 +131,27 @@ void main() {
     });
   }
 
-  testWidgets('폰 글꼴을 크게 해도 고정 좌표 화면의 글자는 커지지 않는다', (tester) async {
-    await setPhone(tester, const Size(384, 832));
+  testWidgets('폰 글꼴을 크게 해도 로그인 화면이 넘치지 않고 오류 문구와 겹치지 않는다', (tester) async {
+    await setPhone(tester, const Size(360, 640));
     tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final app = await openApp(tester, loggedOut: true);
+    final auth = FakeAuthRepository(profile: testUser)
+      ..loginError = ApiException(
+        '아이디 또는 비밀번호가 틀렸습니다. 잠시 후 다시 시도해 주세요. 여러 번 틀리면 잠시 로그인이 제한돼요.',
+      );
+    final app = await openApp(tester, auth: auth, loggedOut: true);
     expect(tester.takeException(), isNull);
-    final scale = DesignCanvas.scaleFor(384);
-    final button = tester.getRect(find.byKey(const Key('loginButton')));
-    expect(button.width, closeTo(349 * scale, 1.5));
+    await tester.enterText(find.byKey(const Key('loginId')), testUser.email);
+    await tester.enterText(
+      find.byKey(const Key('loginPassword')),
+      'wrong-pass',
+    );
+    await tester.tap(find.byKey(const Key('loginButton')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final error = tester.getRect(find.byKey(const Key('loginError')));
+    final check = tester.getRect(find.byKey(const Key('autoLoginCheck')));
+    expect(error.top, greaterThanOrEqualTo(check.bottom));
     await closeApp(tester, app);
   });
 }
