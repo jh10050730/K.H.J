@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jhy_flutter_app/core/models.dart';
 import 'package:jhy_flutter_app/screens/admin_screens.dart';
+import 'package:jhy_flutter_app/widgets.dart' show keepWords;
 
 import 'support/fake_admin.dart';
 import 'support/fake_auth.dart';
@@ -49,8 +50,8 @@ void main() {
       ];
     final app = await openApp(tester, repo: repo);
     await openNoticeTab(tester);
-    expect(find.text('공지 a'), findsOneWidget);
-    expect(find.text('공지 b'), findsOneWidget);
+    expect(shown('공지 a'), findsOneWidget);
+    expect(shown('공지 b'), findsOneWidget);
     // 예전에는 모든 공지에 Figma 시안의 임시 사진이 붙었다.
     expect(
       find.byWidgetPredicate(
@@ -63,25 +64,25 @@ void main() {
     );
     expect(find.byKey(const Key('noticeThumb')), findsOneWidget);
     // 사진 없는 공지 제목은 오른쪽 끝까지 쓴다.
-    final titleA = tester.getRect(find.text('공지 a'));
+    final titleA = tester.getRect(shown('공지 a'));
     final thumb = tester.getRect(find.byKey(const Key('noticeThumb')));
     expect(titleA.top, lessThan(thumb.top));
     // 목록 카드에는 본문 미리보기가 보인다.
     expect(find.byKey(const Key('noticePreview')), findsNWidgets(2));
-    await tester.tap(find.text('공지 b'));
+    await tester.tap(shown('공지 b'));
     await tester.pumpAndSettle();
     // 상세 화면에는 사진과 본문 전체가 보인다.
     expect(find.byKey(const Key('noticeImage')), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const Key('noticeDetail')),
-        matching: find.text('본문 b'),
+        matching: shown('본문 b'),
       ),
       findsOneWidget,
     );
     await tester.tap(find.byTooltip('뒤로 가기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('공지 a'));
+    await tester.tap(shown('공지 a'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('noticeImage')), findsNothing);
     await tester.tap(find.byTooltip('뒤로 가기'));
@@ -99,7 +100,7 @@ void main() {
     expect(find.text('전체 공지'), findsOneWidget);
     expect(find.byKey(const Key('noticeCount')), findsOneWidget);
 
-    await tester.tap(find.text('공지 x'));
+    await tester.tap(shown('공지 x'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('noticeDetail')), findsOneWidget);
     expect(find.text('2 / 3'), findsOneWidget);
@@ -107,24 +108,24 @@ void main() {
       of: find.byKey(const Key('noticeDetail')),
       matching: find.byKey(const Key('noticeDetailTitle')),
     );
-    expect(tester.widget<Text>(detailTitle('x')).data, '공지 x');
+    expect(tester.widget<Text>(detailTitle('x')).data, keepWords('공지 x'));
 
     await tester.tap(find.byKey(const Key('noticeNext')));
     await tester.pumpAndSettle();
     expect(find.text('3 / 3'), findsOneWidget);
-    expect(find.text('본문 y'), findsOneWidget);
+    expect(shown('본문 y'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('noticePrevious')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('noticePrevious')));
     await tester.pumpAndSettle();
     expect(find.text('1 / 3'), findsOneWidget);
-    expect(find.text('본문 p'), findsOneWidget);
+    expect(shown('본문 p'), findsOneWidget);
 
     await tester.tap(find.byTooltip('뒤로 가기'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('noticeDetail')), findsNothing);
-    expect(find.text('공지 x'), findsOneWidget);
+    expect(shown('공지 x'), findsOneWidget);
     await closeApp(tester, app);
   });
 
@@ -132,11 +133,11 @@ void main() {
     final repo = FakeRepository()..noticeList = [notice('b')];
     final app = await openApp(tester, repo: repo);
     await openNoticeTab(tester);
-    await tester.tap(find.text('공지 b'));
+    await tester.tap(shown('공지 b'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('noticeDetail')), findsOneWidget);
     expect(find.byKey(const Key('noticePageIndicator')), findsNothing);
-    expect(find.text('본문 b'), findsOneWidget);
+    expect(shown('본문 b'), findsOneWidget);
     await closeApp(tester, app);
   });
 

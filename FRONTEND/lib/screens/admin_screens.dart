@@ -1314,7 +1314,9 @@ class _AdminTabStatic extends StatelessWidget {
       child: AnimatedDefaultTextStyle(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
+        // DefaultTextStyle을 통째로 바꾸므로 앱 글꼴을 직접 적는다.
         style: TextStyle(
+          fontFamily: 'Pretendard',
           color: selected ? context.jhy.emphasis : context.jhy.adminTabMuted,
           fontSize: 24,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,

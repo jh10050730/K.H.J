@@ -42,17 +42,28 @@ void main() {
           )
           .opacity;
 
+      final unreadDot = find.byKey(const Key('alertUnreadDot'));
+      String count() => tester
+          .widget<Text>(find.byKey(const Key('alertCount')))
+          .textSpan!
+          .toPlainText();
+
       expect(opacity(0), 1);
       expect(opacity(2), lessThan(1));
+      expect(unreadDot, findsNWidgets(2));
+      expect(count(), '전체 3개  ·  안 읽음 2개');
       await tester.tap(row(0));
       await tester.pumpAndSettle();
       expect(opacity(0), lessThan(1));
       expect(opacity(1), 1);
+      expect(unreadDot, findsOneWidget);
 
       await tester.tap(find.text('모두 읽음'));
       await tester.pumpAndSettle();
       expect(find.text('모두 읽음'), findsNothing);
       expect(opacity(1), lessThan(1));
+      expect(unreadDot, findsNothing);
+      expect(count(), '전체 3개');
       expect(repo.notificationReadRequests, [
         ['n1'],
         null,

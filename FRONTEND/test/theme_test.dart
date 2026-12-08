@@ -48,6 +48,22 @@ void main() {
     await closeApp(tester, app);
   });
 
+  testWidgets('좁은 화면에서도 화면 모드 세 버튼이 한 줄에 놓인다', (tester) async {
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(320 * 2, 640 * 2);
+    addTearDown(tester.view.reset);
+    final app = await openApp(tester);
+    await tester.tap(find.byTooltip('설정'));
+    await tester.pumpAndSettle();
+    final tops = [
+      for (final mode in ThemeMode.values)
+        tester.getRect(find.byKey(Key('themeMode_${mode.name}'))).top,
+    ];
+    expect(tops.toSet(), hasLength(1));
+    expect(tester.takeException(), isNull);
+    await closeApp(tester, app);
+  });
+
   testWidgets('라이트 선택을 저장하고 앱 재시작 및 로그아웃 이후에도 유지한다', (tester) async {
     final app = await openApp(tester);
     await tester.tap(find.byTooltip('설정'));

@@ -5,6 +5,7 @@ import 'package:jhy_flutter_app/core/app_services.dart';
 import 'package:jhy_flutter_app/core/live_app_state.dart';
 import 'package:jhy_flutter_app/core/session.dart';
 import 'package:jhy_flutter_app/main.dart';
+import 'package:jhy_flutter_app/widgets.dart' show keepWords;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_admin.dart';
@@ -58,6 +59,9 @@ Future<TestApp> makeApp({
   );
   return TestApp(services, fakeRepo, fakeAuth, fakeAdmin);
 }
+
+/// 단어 단위로 줄바꿈해 보여 주는 글자(공지·알림 제목과 본문, 화면 설명)를 찾는다.
+Finder shown(String text) => find.text(keepWords(text));
 
 /// 저장된 쿠키로 복원한 뒤 앱을 띄운다.
 Future<TestApp> openApp(

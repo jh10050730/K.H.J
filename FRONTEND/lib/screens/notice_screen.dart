@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app_theme.dart';
 import '../core/api_client.dart';
@@ -110,7 +111,9 @@ class _TopTab extends StatelessWidget {
             child: AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
+              // DefaultTextStyle을 통째로 바꾸므로 앱 글꼴을 직접 적는다.
               style: TextStyle(
+                fontFamily: 'Pretendard',
                 color: selected ? context.jhy.emphasis : context.jhy.tabMuted,
                 fontSize: 24,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
@@ -390,7 +393,7 @@ class NoticeCard extends StatelessWidget {
                           const SizedBox(height: 10),
                         ],
                         Text(
-                          notice.title,
+                          keepWords(notice.title),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -403,7 +406,7 @@ class NoticeCard extends StatelessWidget {
                         if (_preview.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Text(
-                            _preview,
+                            keepWords(_preview),
                             key: const Key('noticePreview'),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -545,35 +548,46 @@ class _NoticeDetailScreenState extends State<NoticeDetailScreen> {
     final notices = widget.notices;
     return Scaffold(
       key: const Key('noticeDetail'),
-      body: SafeArea(
-        child: Column(
-          children: [
-            ScreenHeader(
-              openDrawer: () => Navigator.of(context).pop(),
-              showBack: true,
-            ),
-            Expanded(
-              child: PageView.builder(
-                controller: _pages,
-                itemCount: notices.length,
-                onPageChanged: (index) => setState(() => _index = index),
-                itemBuilder: (context, index) =>
-                    _NoticeArticle(notice: notices[index]),
+      body: Column(
+        children: [
+          Expanded(
+            // 이전/다음 막대가 있으면 막대가 아래 홈 표시줄 자리까지 덮는다.
+            child: SafeArea(
+              bottom: notices.length <= 1,
+              child: JhyPhoneWidth(
+                child: Column(
+                  children: [
+                    ScreenHeader(
+                      openDrawer: () => Navigator.of(context).pop(),
+                      showBack: true,
+                    ),
+                    Expanded(
+                      child: PageView.builder(
+                        controller: _pages,
+                        itemCount: notices.length,
+                        onPageChanged: (index) =>
+                            setState(() => _index = index),
+                        itemBuilder: (context, index) =>
+                            _NoticeArticle(notice: notices[index]),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            if (notices.length > 1)
-              _NoticePager(
-                index: _index,
-                count: notices.length,
-                previousTitle: _index > 0 ? notices[_index - 1].title : null,
-                nextTitle: _index < notices.length - 1
-                    ? notices[_index + 1].title
-                    : null,
-                onPrevious: () => _go(_index - 1),
-                onNext: () => _go(_index + 1),
-              ),
-          ],
-        ),
+          ),
+          if (notices.length > 1)
+            _NoticePager(
+              index: _index,
+              count: notices.length,
+              previousTitle: _index > 0 ? notices[_index - 1].title : null,
+              nextTitle: _index < notices.length - 1
+                  ? notices[_index + 1].title
+                  : null,
+              onPrevious: () => _go(_index - 1),
+              onNext: () => _go(_index + 1),
+            ),
+        ],
       ),
     );
   }
@@ -616,7 +630,7 @@ class _NoticeArticle extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                notice.title,
+                keepWords(notice.title),
                 key: const Key('noticeDetailTitle'),
                 style: TextStyle(
                   color: context.jhy.emphasis,
@@ -648,8 +662,10 @@ class _NoticeArticle extends StatelessWidget {
                     ),
                   ),
                 ),
-              SelectableText(
-                notice.content,
+              // 단어 단위로 줄바꿈한 글자라 길게 눌러 고르는 대신 아래 '복사' 버튼으로
+              // 원래 본문을 복사한다.
+              Text(
+                keepWords(notice.content),
                 key: const Key('noticeDetailBody'),
                 style: TextStyle(
                   color: context.jhy.text,
@@ -657,11 +673,40 @@ class _NoticeArticle extends StatelessWidget {
                   height: 1.75,
                 ),
               ),
+              if (notice.content.trim().isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    key: const Key('noticeCopy'),
+                    onPressed: () => _copy(context),
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.jhy.secondaryText,
+                      visualDensity: VisualDensity.compact,
+                      textStyle: const TextStyle(
+                        fontFamily: 'Pretendard',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    label: const Text('본문 복사'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _copy(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: notice.content));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('공지 본문을 복사했어요.')));
   }
 
   /// 사진을 화면 가득 띄운다. 두 손가락으로 키우고, 누르거나 닫기로 돌아온다.
@@ -736,40 +781,48 @@ class _NoticePager extends StatelessWidget {
       border: Border(top: BorderSide(color: context.jhy.divider)),
     ),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: _PagerButton(
-              key: const Key('noticePrevious'),
-              label: '이전 공지',
-              title: previousTitle,
-              onTap: previousTitle == null ? null : onPrevious,
-              alignEnd: false,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              '${index + 1} / $count',
-              key: const Key('noticePageIndicator'),
-              style: TextStyle(
-                color: context.jhy.secondaryText,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+      // 아래 홈 표시줄 자리까지 막대 색으로 채운다.
+      padding: EdgeInsets.fromLTRB(
+        8,
+        8,
+        8,
+        8 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: JhyPhoneWidth(
+        child: Row(
+          children: [
+            Expanded(
+              child: _PagerButton(
+                key: const Key('noticePrevious'),
+                label: '이전 공지',
+                title: previousTitle,
+                onTap: previousTitle == null ? null : onPrevious,
+                alignEnd: false,
               ),
             ),
-          ),
-          Expanded(
-            child: _PagerButton(
-              key: const Key('noticeNext'),
-              label: '다음 공지',
-              title: nextTitle,
-              onTap: nextTitle == null ? null : onNext,
-              alignEnd: true,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                '${index + 1} / $count',
+                key: const Key('noticePageIndicator'),
+                style: TextStyle(
+                  color: context.jhy.secondaryText,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
-          ),
-        ],
+            Expanded(
+              child: _PagerButton(
+                key: const Key('noticeNext'),
+                label: '다음 공지',
+                title: nextTitle,
+                onTap: nextTitle == null ? null : onNext,
+                alignEnd: true,
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -852,12 +905,6 @@ class _AlertList extends StatelessWidget {
 
   final LiveAppState? userState;
 
-  static String _time(DateTime at) {
-    final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
-    final minute = at.minute.toString().padLeft(2, '0');
-    return '${hour.toString().padLeft(2, '0')}:$minute (${at.hour < 12 ? 'am' : 'pm'})';
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = userState;
@@ -872,95 +919,300 @@ class _AlertList extends StatelessWidget {
     final received =
         userState?.inbox.where((n) => n.isReceived).toList() ??
         const <KhjNotification>[];
+    final refresh = userState?.loadNotifications ?? () async {};
     if (received.isEmpty) {
-      return Center(
-        child: Text(
-          '받은 알림이 없어요.',
-          key: Key('emptyAlerts'),
-          style: TextStyle(color: context.jhy.subtle),
+      return RefreshIndicator(
+        onRefresh: refresh,
+        child: ListView(
+          children: [
+            const SizedBox(height: 120),
+            Icon(
+              Icons.notifications_none_rounded,
+              size: 44,
+              color: context.jhy.subtle,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '받은 알림이 없어요.',
+              key: const Key('emptyAlerts'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.jhy.subtle),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '건조기 알림을 신청하면 끝났을 때 여기로 알려 드려요.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.jhy.subtle, fontSize: 12),
+            ),
+          ],
         ),
       );
     }
-    return Column(
-      children: [
-        if (received.any((n) => !n.read))
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: userState?.markAllNotificationsRead,
-              child: const Text('모두 읽음'),
-            ),
+    final now = DateTime.now();
+    final unread = received.where((n) => !n.read).length;
+    // 받은 날(한국 시간)마다 '오늘', '어제', '12월 2일'로 묶는다(최신이 위).
+    final rows = <Widget>[
+      _AlertSummary(
+        total: received.length,
+        unread: unread,
+        onReadAll: unread == 0 ? null : userState?.markAllNotificationsRead,
+      ),
+    ];
+    String? day;
+    for (final (index, alert) in received.indexed) {
+      final label = _dayLabel(alert.receivedAt, now);
+      if (label != day) {
+        day = label;
+        rows.add(_AlertDay(label: label));
+      }
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _AlertCard(
+            key: Key('alertRow$index'),
+            index: index,
+            alert: alert,
+            now: now,
+            onTap: () => userState?.markNotificationRead(alert),
           ),
-        Expanded(child: _buildRows(context, received)),
-      ],
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: refresh,
+      child: JhyListEntrance(
+        child: ListView.builder(
+          padding: EdgeInsets.fromLTRB(4, 0, 4, jhyNavClearance(context)),
+          itemCount: rows.length,
+          itemBuilder: (context, index) =>
+              JhyEntranceRow(index: index, child: rows[index]),
+        ),
+      ),
     );
   }
 
-  Widget _buildRows(BuildContext context, List<KhjNotification> received) =>
-      JhyListEntrance(
-        child: ListView.separated(
-          padding: EdgeInsets.only(bottom: jhyNavClearance(context)),
-          itemCount: received.length,
-          // Figma 370:1766: 행 사이 #808080 1px 구분선
-          separatorBuilder: (_, _) => Padding(
-            padding: EdgeInsets.symmetric(horizontal: 5, vertical: 13),
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: context.jhy.noticeDivider,
+  static DateTime _kstDay(DateTime at) {
+    final kst = at.toUtc().add(const Duration(hours: 9));
+    return DateTime.utc(kst.year, kst.month, kst.day);
+  }
+
+  static String _dayLabel(DateTime at, DateTime now) {
+    final days = _kstDay(now).difference(_kstDay(at)).inDays;
+    if (days <= 0) return '오늘';
+    if (days == 1) return '어제';
+    final day = _kstDay(at);
+    return day.year == _kstDay(now).year
+        ? '${day.month}월 ${day.day}일'
+        : '${day.year}년 ${day.month}월 ${day.day}일';
+  }
+}
+
+/// 알림 탭 맨 위: '전체 N개 · 안 읽음 M개'와 '모두 읽음' 버튼.
+class _AlertSummary extends StatelessWidget {
+  const _AlertSummary({
+    required this.total,
+    required this.unread,
+    required this.onReadAll,
+  });
+
+  final int total;
+  final int unread;
+  final VoidCallback? onReadAll;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 36,
+    child: Row(
+      children: [
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              text: '전체 $total개',
+              children: [
+                if (unread > 0) ...[
+                  const TextSpan(text: '  ·  안 읽음 '),
+                  TextSpan(
+                    text: '$unread',
+                    style: TextStyle(
+                      color: context.jhy.brandText,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const TextSpan(text: '개'),
+                ],
+              ],
+            ),
+            key: const Key('alertCount'),
+            style: TextStyle(
+              color: context.jhy.secondaryText,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
             ),
           ),
-          itemBuilder: (context, index) => JhyEntranceRow(
-            index: index,
-            child: SizedBox(
-              height: 53,
-              child: Semantics(
-                button: true,
-                label: '알림 ${index + 1}',
-                child: PressableScale(
-                  child: InkWell(
-                    key: Key('alertRow$index'),
-                    onTap: () =>
-                        userState?.markNotificationRead(received[index]),
-                    child: AnimatedOpacity(
-                      opacity: received[index].read ? .56 : 1,
-                      duration: jhyMotion(context, 180),
-                      curve: Curves.easeOutCubic,
-                      child: Stack(
+        ),
+        if (onReadAll != null)
+          TextButton.icon(
+            onPressed: onReadAll,
+            style: TextButton.styleFrom(
+              foregroundColor: context.jhy.brandText,
+              visualDensity: VisualDensity.compact,
+              textStyle: const TextStyle(
+                fontFamily: 'Pretendard',
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            icon: const Icon(Icons.done_all_rounded, size: 16),
+            label: const Text('모두 읽음'),
+          ),
+      ],
+    ),
+  );
+}
+
+class _AlertDay extends StatelessWidget {
+  const _AlertDay({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
+    child: Text(
+      label,
+      style: TextStyle(
+        color: context.jhy.emphasis,
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+}
+
+/// 알림 한 건: 종류 아이콘(완료·중단·신고), 제목, 내용, 받은 시각, 안 읽음 점.
+/// 누르면 읽음으로 바뀌고 흐려진다.
+class _AlertCard extends StatelessWidget {
+  const _AlertCard({
+    required this.index,
+    required this.alert,
+    required this.now,
+    required this.onTap,
+    super.key,
+  });
+
+  final int index;
+  final KhjNotification alert;
+  final DateTime now;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final stopped = alert.kind == KhjNotificationKind.stopped;
+    final accent = stopped ? context.jhy.redText : context.jhy.brandText;
+    final icon = stopped
+        ? Icons.error_outline_rounded
+        : Icons.check_circle_outline_rounded;
+    final subtitle = alert.subtitle?.trim();
+    return Semantics(
+      button: true,
+      label: '알림 ${index + 1}',
+      child: PressableScale(
+        child: Material(
+          color: context.jhy.raised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: alert.read
+                  ? context.jhy.bannerBorder
+                  : accent.withValues(alpha: .4),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: AnimatedOpacity(
+              opacity: alert.read ? .56 : 1,
+              duration: jhyMotion(context, 180),
+              curve: Curves.easeOutCubic,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: .12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(icon, color: accent, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Positioned(
-                            left: 8,
-                            top: 6,
-                            child: Text(
-                              received[index].title,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                height: 1,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          Text(
+                            keepWords(alert.title),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: context.jhy.emphasis,
+                              fontSize: 16,
+                              height: 1.35,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          Positioned(
-                            left: 8,
-                            top: 32,
-                            child: Text(
-                              '받은 시간  ${_time(received[index].receivedAt)}',
+                          if (subtitle != null && subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              keepWords(subtitle),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: context.jhy.subtle,
-                                fontSize: 12,
-                                height: 1,
-                                fontWeight: FontWeight.w500,
+                                color: context.jhy.secondaryText,
+                                fontSize: 13.5,
+                                height: 1.4,
                               ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          Text(
+                            '${kstLabel(alert.receivedAt).split(' ').last}'
+                            '  ·  ${agoLabel(alert.receivedAt, now)}',
+                            style: TextStyle(
+                              color: context.jhy.subtle,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
+                    // 안 읽은 알림은 오른쪽 위에 점을 찍는다.
+                    AnimatedScale(
+                      scale: alert.read ? 0 : 1,
+                      duration: jhyMotion(context, 180),
+                      child: Container(
+                        key: alert.read ? null : const Key('alertUnreadDot'),
+                        margin: const EdgeInsets.only(top: 4, left: 8),
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }

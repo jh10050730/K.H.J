@@ -781,7 +781,9 @@ class _FloorTag extends StatelessWidget {
       ),
       child: AnimatedDefaultTextStyle(
         duration: jhyMotion(context, 320),
+        // DefaultTextStyle을 통째로 바꾸므로 앱 글꼴을 직접 적는다.
         style: TextStyle(
+          fontFamily: 'Pretendard',
           color: active ? Colors.white : context.jhy.floorLabel,
           fontSize: 12,
           height: 1,
@@ -1042,6 +1044,7 @@ class _MachineDetail extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       shape: const StadiumBorder(),
                       textStyle: const TextStyle(
+                        fontFamily: 'Pretendard',
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                       ),

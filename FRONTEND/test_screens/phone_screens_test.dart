@@ -20,6 +20,10 @@ const phones = <String, (double, double, double, double, double)>{
   'small_360x640': (360, 640, 2, 24, 0),
   'fold_cover_344x882': (344, 882, 2.625, 32, 24),
   'tablet_800x1280': (800, 1280, 2, 24, 24),
+  // 아이폰: 다이내믹 아일랜드(위)와 홈 표시줄(아래) 여백까지 실제 기기 값으로.
+  'iphone_16': (393, 852, 3, 59, 34),
+  'iphone_16_pro_max': (440, 956, 3, 62, 34),
+  'iphone_se': (375, 667, 2, 20, 0),
 };
 
 Future<void> _loadFont(String family, List<String> files) async {
@@ -59,7 +63,25 @@ void main() {
         bottom: bottom * dpr,
       );
       addTearDown(tester.view.reset);
+      final now = DateTime.now().toUtc();
       final repo = FakeRepository()
+        ..notificationList = [
+          for (final (id, ago, state, title, body, read) in [
+            ('a1', 12, 'completed', '2번 건조기 건조가 끝났어요', '세탁물을 찾아가 주세요.', false),
+            ('a2', 95, 'stopped', '5번 건조기 건조가 중단됐어요', '문이 열려 멈췄어요.', false),
+            ('a3', 60 * 26, 'completed', '1번 건조기 건조가 끝났어요', '', true),
+          ])
+            ServerNotification(
+              id: id,
+              type: 'run_end',
+              deviceId: 'demo-01',
+              state: state,
+              title: title,
+              body: body,
+              createdAt: now.subtract(Duration(minutes: ago)),
+              read: read,
+            ),
+        ]
         ..noticeList = [
           Notice(
             id: 'n1',
@@ -110,20 +132,75 @@ void main() {
       await closeApp(tester, app);
     });
 
-    testWidgets('$name 사용자 화면', (tester) async {
+    for (final dark in [false, true]) {
+      final mode = dark ? '_dark' : '';
+      testWidgets('$name 사용자 화면${dark ? ' (다크)' : ''}', (tester) async {
+        final app = await open(tester);
+        if (dark) {
+          await app.state.setThemeMode(ThemeMode.dark);
+          await tester.pumpAndSettle();
+        }
+        await shot(tester, '3_home$mode');
+        await tester.tap(find.bySemanticsLabel('공지 및 알림'));
+        await tester.pumpAndSettle();
+        await shot(tester, '4_notice$mode');
+        await tester.tap(shown('세탁실 점검 안내'));
+        await tester.pumpAndSettle();
+        await shot(tester, '4b_notice_detail$mode');
+        await tester.tap(find.byTooltip('뒤로 가기'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('알림').first);
+        await tester.pumpAndSettle();
+        await shot(tester, '4c_alerts$mode');
+        await tester.tap(find.bySemanticsLabel('마이페이지'));
+        await tester.pumpAndSettle();
+        await shot(tester, '5_my$mode');
+        await closeApp(tester, app);
+      });
+    }
+
+    testWidgets('$name 그 밖의 화면', (tester) async {
+      Future<void> back() async {
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> settingsLink(String label) async {
+        final link = find.text(label);
+        await tester.ensureVisible(link);
+        await tester.pumpAndSettle();
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+      }
+
       final app = await open(tester);
-      await shot(tester, '3_home');
-      await tester.tap(find.bySemanticsLabel('공지 및 알림'));
+      await tester.tap(find.text('M1'));
       await tester.pumpAndSettle();
-      await shot(tester, '4_notice');
-      await tester.tap(find.text('세탁실 점검 안내'));
+      await shot(tester, '8_machine_detail');
+      // 지도 위쪽을 눌러 시트를 닫는다.
+      final map = tester.getRect(find.byKey(const Key('roomPager')));
+      await tester.tapAt(Offset(map.center.dx, map.top + 24));
       await tester.pumpAndSettle();
-      await shot(tester, '4b_notice_detail');
-      await tester.tap(find.byTooltip('뒤로 가기'));
+      await tester.tap(find.byTooltip('설정'));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('마이페이지'));
+      await shot(tester, '9_settings');
+      await settingsLink('프로필 설정');
+      await shot(tester, '9b_profile');
+      await tester.tap(find.byKey(const Key('profilePassword')));
       await tester.pumpAndSettle();
-      await shot(tester, '5_my');
+      await shot(tester, '9c_password');
+      await back();
+      await back();
+      await settingsLink('문의하기');
+      await shot(tester, '9d_inquiry');
+      await closeApp(tester, app);
+    });
+
+    testWidgets('$name 비밀번호 찾기', (tester) async {
+      final app = await open(tester, loggedOut: true);
+      await tester.tap(find.textContaining('비밀번호 찾기', findRichText: true));
+      await tester.pumpAndSettle();
+      await shot(tester, '1b_forgot');
       await closeApp(tester, app);
     });
 

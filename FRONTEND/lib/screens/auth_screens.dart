@@ -911,7 +911,9 @@ class _SignupSelectField extends StatelessWidget {
           hint: Text('선택해 주세요', style: TextStyle(color: context.jhy.authHint)),
           dropdownColor: context.jhy.raised,
           // 글자색을 정하지 않으면 라이트 모드에서 흰 글자가 되어 보이지 않는다.
+          // 이 style은 글꼴까지 바꾸므로 앱 글꼴을 직접 적는다.
           style: TextStyle(
+            fontFamily: 'Pretendard',
             color: context.jhy.text,
             fontSize: 18,
             fontWeight: FontWeight.w500,
@@ -1669,7 +1671,7 @@ class _FixedAuthFlow extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  description,
+                  keepWords(description),
                   style: TextStyle(
                     color: context.jhy.secondaryText,
                     fontSize: 16,

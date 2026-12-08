@@ -54,6 +54,7 @@ class JhyPrimaryButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             ),
             textStyle: const TextStyle(
+              fontFamily: 'Pretendard',
               fontSize: 14,
               fontWeight: FontWeight.w800,
             ),
@@ -571,6 +572,55 @@ typedef DesignCanvasBuilder =
 ///   [minHeight]보다 짧은 화면은 전체를 줄여 한 화면에 담는다(양옆이 조금 빈다).
 /// * 글자: 고정 좌표 화면이라 폰 글꼴 크기 설정이 커지면 글자가 겹친다. 캔버스 안에서는
 ///   크게 키우지 않는다(캔버스 자체가 폰 폭에 맞춰 커진다).
+const _wordJoiner = '⁠';
+
+bool _isHangul(int c) =>
+    (c >= 0xAC00 && c <= 0xD7A3) ||
+    (c >= 0x1100 && c <= 0x11FF) ||
+    (c >= 0x3130 && c <= 0x318F);
+
+/// 한국어를 단어(띄어쓰기) 단위로 줄바꿈한다(CSS의 word-break: keep-all).
+/// Flutter는 한글을 글자마다 끊어 '환영합니\n다'처럼 되므로, 한글이 붙은 글자
+/// 사이에 보이지 않는 단어 결합 문자(U+2060)를 넣는다. 한 줄보다 긴 단어는
+/// 그래도 줄을 넘기면 끊긴다. 화면에 보이는 글자에만 쓰고 복사·저장할 글에는 쓰지 않는다.
+String keepWords(String text) {
+  if (text.isEmpty) return text;
+  final out = StringBuffer();
+  final runes = text.runes.toList();
+  for (var i = 0; i < runes.length; i++) {
+    final c = runes[i];
+    if (i > 0) {
+      final p = runes[i - 1];
+      final joined =
+          !_isSpace(p) && !_isSpace(c) && (_isHangul(p) || _isHangul(c));
+      if (joined) out.write(_wordJoiner);
+    }
+    out.writeCharCode(c);
+  }
+  return out.toString();
+}
+
+bool _isSpace(int c) => c == 0x20 || c == 0x0A || c == 0x09 || c == 0x0D;
+
+/// 따로 띄운 화면(공지 상세, 계정 화면)도 메인 화면처럼 태블릿에서는 가운데에
+/// 폰 폭([DesignCanvas.width] × [DesignCanvas.maxScale])만큼만 쓴다.
+class JhyPhoneWidth extends StatelessWidget {
+  const JhyPhoneWidth({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(
+        maxWidth: DesignCanvas.width * DesignCanvas.maxScale,
+      ),
+      child: child,
+    ),
+  );
+}
+
 class DesignCanvas extends StatelessWidget {
   const DesignCanvas({required this.builder, super.key, this.minHeight = 808});
 

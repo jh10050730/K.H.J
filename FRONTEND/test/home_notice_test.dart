@@ -44,7 +44,7 @@ void main() {
     await tester.pumpAndSettle();
     // 공지 띠를 누르면 공지 상세 화면으로 들어간다.
     expect(find.byKey(const Key('noticeDetail')), findsOneWidget);
-    expect(find.text('세탁실 점검 안내 본문'), findsOneWidget);
+    expect(shown('세탁실 점검 안내 본문'), findsOneWidget);
     await tester.tap(find.byTooltip('뒤로 가기'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('noticeDetail')), findsNothing);

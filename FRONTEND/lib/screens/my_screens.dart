@@ -111,6 +111,7 @@ class MyScreen extends StatelessWidget {
                             foregroundColor: context.jhy.redText,
                             minimumSize: const Size(0, 54),
                             textStyle: const TextStyle(
+                              fontFamily: 'Pretendard',
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
@@ -158,7 +159,7 @@ class AccountHeading extends StatelessWidget {
       ),
       const SizedBox(height: 6),
       Text(
-        description,
+        keepWords(description),
         style: TextStyle(
           color: context.jhy.secondaryText,
           fontSize: 12,
@@ -525,22 +526,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                          // 좁은 화면에서도 줄이 넘어가지 않게 한 줄에 나눠 담는다.
+                          Row(
                             children: [
-                              for (final (mode, label) in const [
-                                (ThemeMode.system, '시스템 설정 따름'),
-                                (ThemeMode.light, '라이트'),
-                                (ThemeMode.dark, '다크'),
-                              ])
-                                SettingChip(
-                                  tapKey: Key('themeMode_${mode.name}'),
-                                  label: label,
-                                  selected: widget.userState.themeMode == mode,
-                                  onTap: () =>
-                                      widget.userState.setThemeMode(mode),
+                              for (final (i, (mode, label, flex)) in const [
+                                (ThemeMode.system, '시스템 설정 따름', 5),
+                                (ThemeMode.light, '라이트', 3),
+                                (ThemeMode.dark, '다크', 3),
+                              ].indexed) ...[
+                                if (i > 0) const SizedBox(width: 8),
+                                Expanded(
+                                  flex: flex,
+                                  child: SettingChip(
+                                    tapKey: Key('themeMode_${mode.name}'),
+                                    label: label,
+                                    fill: true,
+                                    selected:
+                                        widget.userState.themeMode == mode,
+                                    onTap: () =>
+                                        widget.userState.setThemeMode(mode),
+                                  ),
                                 ),
+                              ],
                             ],
                           ),
                         ],
@@ -720,6 +727,7 @@ class SettingChip extends StatelessWidget {
     this.semanticsLabel,
     required this.selected,
     required this.onTap,
+    this.fill = false,
   });
 
   final Key tapKey;
@@ -727,6 +735,12 @@ class SettingChip extends StatelessWidget {
   final String? semanticsLabel;
   final bool selected;
   final VoidCallback onTap;
+
+  /// 주어진 폭을 채우고 글자를 가운데에 둔다(넘치면 글자를 조금 줄인다).
+  final bool fill;
+
+  Widget _fit(Widget text) =>
+      fill ? FittedBox(fit: BoxFit.scaleDown, child: text) : text;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -739,7 +753,10 @@ class SettingChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: jhyMotion(context, 180),
         curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        padding: EdgeInsets.symmetric(horizontal: fill ? 10 : 16, vertical: 11),
+        alignment: fill ? Alignment.center : null,
+        // 글자가 줄어도 세 버튼 높이를 같게 둔다.
+        height: fill ? 42 : null,
         decoration: BoxDecoration(
           color: selected ? JhyColors.purple : context.jhy.surface,
           borderRadius: BorderRadius.circular(999),
@@ -748,12 +765,15 @@ class SettingChip extends StatelessWidget {
           ),
         ),
         child: ExcludeSemantics(
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? Colors.white : context.jhy.muted,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
+          child: _fit(
+            Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: selected ? Colors.white : context.jhy.muted,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),
@@ -804,7 +824,7 @@ class _SettingSwitch extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      subtitle,
+                      keepWords(subtitle),
                       style: TextStyle(color: context.jhy.muted, fontSize: 12),
                     ),
                   ],
@@ -906,23 +926,26 @@ class _AccountFormPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
-      child: Column(
-        children: [
-          ScreenHeader(
-            openDrawer: () => Navigator.of(context).pop(),
-            showBack: true,
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [heading, const SizedBox(height: 24), ...children],
+      child: JhyPhoneWidth(
+        child: Column(
+          children: [
+            ScreenHeader(
+              openDrawer: () => Navigator.of(context).pop(),
+              showBack: true,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [heading, const SizedBox(height: 24), ...children],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -1175,8 +1198,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     final nameChanged =
         enteredName.isNotEmpty && enteredName != session.user?.name;
     final gender = _gender;
-    final genderChanged =
-        gender != null && session.user?.gender == null;
+    final genderChanged = gender != null && session.user?.gender == null;
     if (genderChanged && !await _confirmGender(gender)) return;
     if (!mounted) return;
     if (nameChanged || genderChanged) {

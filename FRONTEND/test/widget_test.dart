@@ -331,7 +331,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('알림').first);
       await tester.pumpAndSettle();
-      expect(find.text('M-1 건조가 끝났어요'), findsOneWidget);
+      expect(shown('M-1 건조가 끝났어요'), findsOneWidget);
       await closeApp(tester, app);
     });
 
@@ -430,7 +430,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('마이페이지'));
       await tester.pumpAndSettle();
-      expect(find.text('내 계정과 건조기 이용 현황을 확인해요.'), findsOneWidget);
+      expect(shown('내 계정과 건조기 이용 현황을 확인해요.'), findsOneWidget);
       expect(find.text('1건'), findsOneWidget);
       expect(find.text('1대'), findsOneWidget);
       expect(find.text('2대'), findsOneWidget);
@@ -566,16 +566,16 @@ void main() {
       final app = await openApp(tester, repo: repo);
       await tester.tap(find.bySemanticsLabel('공지 및 알림'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('세탁실 이용 안내'), findsOneWidget);
+      expect(shown('세탁실 이용 안내'), findsOneWidget);
       // 2026-12-01 15:00 UTC는 한국 시간으로 다음 날이다.
       expect(find.textContaining('26.12.02'), findsOneWidget);
       expect(find.text('황지후님 26.08.30  조회 13'), findsNothing);
-      await tester.tap(find.textContaining('세탁실 이용 안내'));
+      await tester.tap(shown('세탁실 이용 안내'));
       await tester.pumpAndSettle();
       expect(
         find.descendant(
           of: find.byKey(const Key('noticeDetail')),
-          matching: find.text('세탁물은 빨리 가져가 주세요.'),
+          matching: shown('세탁물은 빨리 가져가 주세요.'),
         ),
         findsOneWidget,
       );
