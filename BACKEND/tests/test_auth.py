@@ -44,7 +44,8 @@ def test_signup_verification_and_uuid(client, db, fake_smtp):
     code = code_from(fake_smtp)
     check = client.post("/api/v1/check/email_code", json={"email": data["email"], "code": code})
     assert check.json() == {"success": True, "message": "인증 성공", "massage": "인증 성공"}
-    assert client.post("/api/v1/check/email_code", json={"email": data["email"], "code": code}).json()["success"] is False
+    # 가입이 학번 중복 등으로 실패해 다시 누르면 같은 번호를 또 확인한다. 이때도 성공이어야 한다.
+    assert client.post("/api/v1/check/email_code", json={"email": data["email"], "code": code}).json()["success"] is True
     response = client.post("/api/v1/users/signup", json=data)
     assert response.json() == {"success": True, "message": "회원가입이 완료되었습니다."}
     user = db.scalar(select(Users).where(Users.email == data["email"]))
@@ -92,6 +93,25 @@ def test_email_failures_throttle_expiry_and_attempt_limit(client, fake_smtp, mon
     monkeypatch.setattr("auth.auth_email.monotonic", lambda: 1_301)
     result = client.post("/api/v1/check/email_code", json={"email": email, "code": code})
     assert result.json()["massage"] == "시간 초과"
+
+
+def test_wrong_code_then_right_code_and_resend_after_30_seconds(client, fake_smtp, monkeypatch):
+    """한 번 틀려도 맞는 번호는 통과하고, 30초가 지나면 새 번호를 받을 수 있다."""
+    email = "retry-code@example.com"
+    now = [1_000]
+    monkeypatch.setattr("auth.auth_email.monotonic", lambda: now[0])
+    assert client.post("/api/v1/signup/email", json={"email": email}).status_code == 200
+    first = code_from(fake_smtp)
+    wrong = "000000" if first != "000000" else "111111"
+    assert client.post("/api/v1/check/email_code", json={"email": email, "code": wrong}).json()["massage"] == "인증 실패"
+    now[0] += 29
+    assert client.post("/api/v1/signup/email", json={"email": email}).status_code == 429
+    now[0] += 1
+    assert client.post("/api/v1/signup/email", json={"email": email}).status_code == 200
+    second = code_from(fake_smtp)
+    assert client.post("/api/v1/check/email_code", json={"email": email, "code": second}).json()["success"] is True
+    data = {"email": email, "password": PASSWORD, "name": "재전송", "number": "1235", "gender": "male"}
+    assert client.post("/api/v1/users/signup", json=data).status_code == 200
 
 
 def test_smtp_failure_is_safe(client, monkeypatch):

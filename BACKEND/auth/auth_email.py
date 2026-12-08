@@ -230,7 +230,8 @@ def _check_code(key: tuple[str, str], code: str) -> dict:
     if monotonic() >= record.expires_at:
         del _verifications[key]
         return _code_result(False, "시간 초과")
-    if record.verified or record.attempts >= _MAX_ATTEMPTS:
+    # 이미 확인된 번호를 다시 넣어도(가입 단계에서 학번 중복 등으로 실패한 뒤 재시도) 성공으로 둔다.
+    if record.attempts >= _MAX_ATTEMPTS:
         return _code_result(False, "인증 실패")
     if not hmac.compare_digest(record.code_hash, code_digest(*key, code)):
         record.attempts += 1
