@@ -2,6 +2,7 @@
 # 결과물은 Actions 실행 화면 아래 Artifacts에서 받는다.
 #   phone-screens : 폰 크기별 주요 화면 PNG(test_screens/out)
 #   khj-apk       : 정식(release) APK. 대부분의 폰은 app-arm64-v8a-release.apk
+#   khj-ios-simulator : Mac iOS 시뮬레이터용 앱(Runner.app 압축)
 name: frontend
 
 on:
@@ -66,3 +67,28 @@ jobs:
         with:
           name: khj-apk
           path: FRONTEND/build/app/outputs/flutter-apk/*-release.apk
+
+  # 아이폰 앱은 Mac(Xcode)에서만 빌드된다. 서명 없이 빌드되는지만 확인하고,
+  # Mac의 iOS 시뮬레이터에서 돌려 볼 수 있는 앱을 khj-ios-simulator로 올린다.
+  # 실제 아이폰에 설치·배포하려면 Apple 개발자 계정으로 서명해야 한다.
+  ios:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign
+      - name: Build iOS simulator app
+        run: |
+          flutter build ios --simulator --debug
+          cd build/ios/iphonesimulator && zip -qry Runner-simulator.zip Runner.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: khj-ios-simulator
+          path: FRONTEND/build/ios/iphonesimulator/Runner-simulator.zip
