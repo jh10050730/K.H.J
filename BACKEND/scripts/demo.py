@@ -15,7 +15,17 @@ serve는 '건조 완료' 기준을 RUN_COMPLETE_MINUTES=3분으로 줄여 실행
 휴대폰 푸시(FCM)는 Firebase 키가 있어야 해서 로컬에서는 가지 않는다. 앱이 서버를 주기적으로 읽어
 화면 위 배너와 알림 탭으로 보여 준다.
 
-학교 서버에는 절대 쓰지 않는다: .env.local의 로컬 MySQL(127.0.0.1)과 http://127.0.0.1:8000만 쓴다.
+기본은 로컬 전용이다: .env.local의 로컬 MySQL(127.0.0.1)과 http://127.0.0.1:8000만 쓴다.
+
+학교 서버 모드(--server): 서버의 BACKEND 폴더에서 서버 .env로 실행한다.
+    python scripts/demo.py --server seed --yes     # 시연 계정·[시연] 공지·알림 이력·건조기 상태
+    python scripts/demo.py --server run            # 건조기 흉내(Ctrl+C로 멈춤). 실제 푸시(FCM)도 간다
+    python scripts/demo.py --server clear --yes    # 시연 계정과 [시연] 공지만 지운다
+  - 장치 키를 새로 만들지 않는다(실제 센서의 키가 바뀌면 센서가 끊긴다).
+  - HTTP 대신 서버 코드(apply_device_state)를 이 프로세스에서 직접 불러 상태를 바꾼다.
+    완료 기준 3분은 이 스크립트가 바꾸는 건조기에만 적용되고, 서버 API와 실제 센서는 그대로 40분이다.
+  - 관리자 계정은 만들지 않는다. 공지 작성자는 서버 ADMIN_EMAILS에 있는 기존 관리자다.
+  - 시연 학생: demo@dsm.hs.kr / 비밀번호 demo1234. 배포 전에는 reset_users.py로 계정을 지운다.
 """
 
 import argparse
@@ -34,9 +44,12 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 LOCAL_ENV = ROOT / ".env.local"
-if not LOCAL_ENV.is_file():
-    raise SystemExit("BACKEND/.env.local이 없습니다. 먼저 python scripts/local_mysql.py setup을 실행하세요.")
-os.environ["JHY_ENV_FILE"] = str(LOCAL_ENV)
+# --server면 서버 .env(앱과 같은 설정)를 쓰고, 아니면 로컬 전용 .env.local을 쓴다.
+SERVER = "--server" in sys.argv[1:]
+if not SERVER:
+    if not LOCAL_ENV.is_file():
+        raise SystemExit("BACKEND/.env.local이 없습니다. 먼저 python scripts/local_mysql.py setup을 실행하세요.")
+    os.environ["JHY_ENV_FILE"] = str(LOCAL_ENV)
 
 from pwdlib import PasswordHash  # noqa: E402
 from sqlalchemy import delete, select  # noqa: E402
@@ -50,10 +63,13 @@ from models.state_log import State_log  # noqa: E402
 from models.subscribe import Subscribe  # noqa: E402
 from models.subscribe_log import Subscribe_log  # noqa: E402
 from models.users import Users  # noqa: E402
+from config import admin_emails  # noqa: E402
+from Schemas.senser_schema import Device_State  # noqa: E402
 from services.common import utcnow  # noqa: E402
 from services.device_keys import issue_device_key  # noqa: E402
+from services.devices import FINISHED_STATES, apply_device_state  # noqa: E402
 from services.dryer_layout import APP_NAMES, DRYERS  # noqa: E402
-from services.push import run_end_message  # noqa: E402
+from services.push import notify_run_end, run_end_message  # noqa: E402
 
 API = "http://127.0.0.1:8000"
 KEYS_FILE = ROOT / ".local" / "demo-keys.json"
@@ -64,14 +80,36 @@ ADMIN = ("admin@dsm.hs.kr", "시연관리자", "9902", None)
 UNAVAILABLE = "1-M9"
 SENSOR_ERROR = "1-M12"
 KST = timezone(timedelta(hours=9))
+NOTICE_PREFIX = "[시연]"
 
 
 # ── 안전장치 ─────────────────────────────────────────────────────────────
 
 def require_local_database() -> None:
+    """--server가 없으면 로컬 DB에만 쓴다. --server면 어느 DB인지 먼저 보여 준다."""
     host = engine.url.host or ""
+    if SERVER:
+        print(f"학교 서버 모드 · DB: {engine.url.render_as_string(hide_password=True)}")
+        # 이 스크립트가 직접 바꾸는 건조기만 시연 기준(3분)으로 판정한다. 서버 API는 그대로 40분.
+        os.environ["RUN_COMPLETE_MINUTES"] = str(COMPLETE_MINUTES)
+        return
     if host not in {"127.0.0.1", "localhost"}:
-        raise SystemExit(f"로컬 DB가 아닙니다({host}). 시연 데이터는 로컬 MySQL에만 넣습니다.")
+        raise SystemExit(f"로컬 DB가 아닙니다({host}). 학교 서버에 넣으려면 --server를 붙이세요.")
+
+
+def require_yes(args, what: str) -> None:
+    if SERVER and not getattr(args, "yes", False):
+        raise SystemExit(f"학교 서버 DB에 {what}. 확인했으면 --yes를 붙여 다시 실행하세요.")
+
+
+def server_admin(db) -> Users:
+    """학교 서버의 공지 작성자: ADMIN_EMAILS에 있고 DB에 있는 첫 관리자."""
+    admins = sorted(admin_emails())
+    for email in admins:
+        user = db.scalar(select(Users).where(Users.email == email))
+        if user is not None:
+            return user
+    raise SystemExit("서버 ADMIN_EMAILS의 관리자 계정이 DB에 없습니다. 관리자 계정으로 먼저 가입해 주세요.")
 
 
 # ── 앱 지도 이름(1-M3) ↔ 장치 ID ─────────────────────────────────────────
@@ -124,6 +162,7 @@ def upsert_user(db, email, name, number, gender, password) -> Users:
 
 def seed(args) -> None:
     require_local_database()
+    require_yes(args, "시연 계정·[시연] 공지를 넣고 건조기 26대의 상태와 기록을 시연용으로 바꿉니다")
     now = utcnow()
     keys: dict[str, str] = {}
     with SessionLocal.begin() as db:
@@ -134,13 +173,15 @@ def seed(args) -> None:
             if device is None:
                 device = Devices(device_id=spot.device_id, device_name=spot.name)
                 db.add(device)
-            keys[spot.device_id] = issue_device_key(device)
+            if not SERVER:  # 학교 서버에서는 실제 센서의 키를 바꾸지 않는다.
+                keys[spot.device_id] = issue_device_key(device)
         db.flush()
         ids = [spot.device_id for spot in DRYERS]
 
         # 2) 시연 계정
         student = upsert_user(db, *STUDENT, args.password)
-        admin = upsert_user(db, *ADMIN, args.password)
+        admin = server_admin(db) if SERVER else upsert_user(db, *ADMIN, args.password)
+        admin_email = admin.email
 
         # 3) 건조기 기록을 비우고 처음 상태를 만든다(로컬 DB의 시연 건조기만).
         db.execute(delete(Subscribe).where(Subscribe.device_id.in_(ids)))
@@ -191,7 +232,7 @@ def seed(args) -> None:
                                 read_at=None if not read else minutes(ago - 5)))
 
         # 6) 샘플 공지(시간 표시 확인용: 방금·몇 시간 전·며칠 전, 수정한 공지)
-        db.execute(delete(Notice).where(Notice.author_id == admin.user_id))
+        db.execute(delete(Notice).where(Notice.title.startswith(NOTICE_PREFIX)))
         for title, content, pinned, ago, edited in (
             ("[시연] 이번 주 건조기 점검 안내", "12월 10일 오전 9시부터 12시까지 남자 세탁실 1의 건조기를 점검합니다.\n\n"
              "점검 중에는 해당 건조기를 쓸 수 없어요. 미리 세탁물을 찾아가 주세요.", True, 5, None),
@@ -205,20 +246,25 @@ def seed(args) -> None:
             db.add(Notice(author_id=admin.user_id, title=title, content=content, pinned=pinned, created_at=created,
                           updated_at=minutes(edited) if edited is not None else created))
 
-    KEYS_FILE.parent.mkdir(exist_ok=True)
-    KEYS_FILE.write_text(json.dumps(keys, indent=1), encoding="utf-8")
+    if not SERVER:
+        KEYS_FILE.parent.mkdir(exist_ok=True)
+        KEYS_FILE.write_text(json.dumps(keys, indent=1), encoding="utf-8")
     print("시연 데이터를 넣었어요.")
-    print(f"  계정: {STUDENT[0]} (학생, 남자) / {ADMIN[0]} (관리자)  비밀번호: {args.password}")
+    admin_text = f"공지 작성자 {admin_email}" if SERVER else f"{ADMIN[0]} (관리자)"
+    print(f"  계정: {STUDENT[0]} (학생, 남자) / {admin_text}  비밀번호: {args.password}")
     print("  돌아가는 중: " + ", ".join(sorted(running)))
     print("  끝남: 1-M3 건조 완료(10분 전), 1-M4 작동 중단(30분 전)")
     print(f"  점검 중: {UNAVAILABLE}, 센서 오류: {SENSOR_ERROR}")
     print("  시연 학생이 1-M6에 알림을 신청해 두었어요. run을 켜면 약 3~4분 뒤 '건조 완료' 알림이 와요.")
-    print(f"  장치 키: {KEYS_FILE.relative_to(ROOT)} (로컬 전용, git에 들어가지 않음)")
+    if not SERVER:
+        print(f"  장치 키: {KEYS_FILE.relative_to(ROOT)} (로컬 전용, git에 들어가지 않음)")
 
 
 # ── 서버에 장치 상태 보내기(ESP32 흉내) ───────────────────────────────────
 
 def load_keys() -> dict[str, str]:
+    if SERVER:  # 서버 모드는 키 없이 서버 코드를 직접 부른다. 건조기 목록만 쓴다.
+        return {spot.device_id: "" for spot in DRYERS}
     if not KEYS_FILE.is_file():
         raise SystemExit("장치 키가 없습니다. 먼저 python scripts/demo.py seed를 실행하세요.")
     return json.loads(KEYS_FILE.read_text(encoding="utf-8"))
@@ -229,6 +275,8 @@ def report(keys: dict[str, str], device_id: str, state: str) -> str:
     body = {"state": state, "Vibration": running, "V_data_before": [0.0, 0.0, 0.0],
             "V_data_after": [0.4, 0.3, 0.5] if running else [0.0, 0.0, 0.0], "Current": running,
             "C_data": "5.2" if running else "0.0", "device_id": device_id}
+    if SERVER:
+        return report_in_process(device_id, body)
     request = urllib.request.Request(f"{API}/api/v1/state/{device_id}", data=json.dumps(body).encode(),
                                      method="PATCH", headers={"Content-Type": "application/json",
                                                               "X-Device-Key": keys[device_id]})
@@ -237,6 +285,20 @@ def report(keys: dict[str, str], device_id: str, state: str) -> str:
             return json.loads(response.read())["data"]["state"]
     except urllib.error.URLError as error:
         raise SystemExit(f"로컬 서버({API})에 보내지 못했어요: {error}. 먼저 python scripts/demo.py serve를 켜 두세요.")
+
+
+def report_in_process(device_id: str, body: dict) -> str:
+    """서버 API(update_state)와 같은 일을 이 프로세스에서 한다: 상태 저장·판정, 끝나면 신청자에게 푸시."""
+    released: list[tuple[bytes, bytes | None]] = []
+    with SessionLocal() as db:
+        device = db.get(Devices, device_id)
+        if device is None:
+            raise SystemExit(f"서버 DB에 건조기 {device_id}가 없습니다. 먼저 --server seed를 실행하세요.")
+        name = device.device_name
+        state = apply_device_state(db, device_id, Device_State(**body), released)
+    if state in FINISHED_STATES and released:
+        notify_run_end(device_id, name, state, released)
+    return state
 
 
 def snapshot() -> dict[str, State]:
@@ -275,6 +337,8 @@ def run(args) -> None:
     """건조기 흉내: 주기마다 모든 건조기가 상태를 보내고(통신 정상), 돌던 건조기는 정한 시간이 되면 멈추고,
     쉬던 건조기는 가끔 새로 돈다. 대부분은 기준(3분)을 넘겨 '건조 완료', 일부는 일찍 멈춰 '작동 중단'."""
     require_local_database()
+    if SERVER:  # 이 프로세스에서 판정할 때만 쓰는 기준(서버 API는 그대로).
+        os.environ["RUN_COMPLETE_MINUTES"] = str(args.complete_minutes)
     keys = load_keys()
     skip = {LABELS[UNAVAILABLE], LABELS[SENSOR_ERROR]}
     complete = timedelta(minutes=args.complete_minutes)
@@ -305,6 +369,9 @@ def run(args) -> None:
             states = snapshot()
             for device_id in keys:
                 if device_id in skip:
+                    # 서버에는 DEMO_DEVICE_IDS가 없으니, 점검 중·센서 오류 자리도 보고를 보내 '통신 오류'로 보이지 않게 한다.
+                    if SERVER:
+                        report(keys, device_id, "error" if device_id == LABELS[SENSOR_ERROR] else "not_used")
                     continue
                 if device_id in ends and now >= ends[device_id]:
                     waiting = subscribers(device_id)
@@ -339,8 +406,25 @@ def status(_args) -> None:
         print(f"{name:6} {device_id:16} {row.state:10} 바뀐 시각 {kst(row.updated_at)} · {seen}{flags}")
 
 
+def clear(args) -> None:
+    """시연 학생 계정과 [시연] 공지를 지운다(다른 계정과 건조기 기록은 그대로)."""
+    require_local_database()
+    require_yes(args, "시연 학생 계정과 [시연] 공지를 지웁니다")
+    from scripts.reset_users import USER_TABLES
+    with SessionLocal.begin() as db:
+        notices = db.execute(delete(Notice).where(Notice.title.startswith(NOTICE_PREFIX))).rowcount
+        student = db.scalar(select(Users).where(Users.email == STUDENT[0]))
+        if student is not None:
+            for table in USER_TABLES:
+                db.execute(delete(table).where(table.user_id == student.user_id))
+            db.delete(student)
+    print(f"[시연] 공지 {notices}개" + (f", 시연 계정 {STUDENT[0]}" if student else "") + "을(를) 지웠어요.")
+
+
 def serve(args) -> None:
     """시연 설정으로 로컬 API 서버를 켠다(127.0.0.1만, 에뮬레이터는 10.0.2.2:8000으로 접속)."""
+    if SERVER:
+        raise SystemExit("serve는 로컬 전용입니다. 학교 서버는 원래 돌던 서버를 그대로 씁니다.")
     env = dict(os.environ)
     env.update({
         "JHY_ENV_FILE": str(LOCAL_ENV),
@@ -357,11 +441,15 @@ def serve(args) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--server", action="store_true", help="학교 서버 모드(서버 .env의 DB에 쓴다)")
     actions = parser.add_subparsers(dest="action", required=True)
     serve_parser = actions.add_parser("serve", help="시연 설정으로 로컬 API 서버 실행")
     serve_parser.add_argument("--complete-minutes", type=int, default=COMPLETE_MINUTES)
     seed_parser = actions.add_parser("seed", help="샘플 데이터 넣기(다시 실행하면 처음 상태로)")
     seed_parser.add_argument("--password", default="demo1234")
+    seed_parser.add_argument("--yes", action="store_true", help="학교 서버 모드에서 실제로 넣기")
+    clear_parser = actions.add_parser("clear", help="시연 계정과 [시연] 공지 지우기")
+    clear_parser.add_argument("--yes", action="store_true", help="학교 서버 모드에서 실제로 지우기")
     run_parser = actions.add_parser("run", help="건조기 흉내 내기")
     run_parser.add_argument("--interval", type=int, default=15, help="보고 주기(초)")
     run_parser.add_argument("--complete-minutes", type=float, default=COMPLETE_MINUTES)
@@ -372,7 +460,8 @@ def main() -> None:
         one.add_argument("name", help="예) 1-M3")
     actions.add_parser("status", help="지금 상태 보기")
     args = parser.parse_args()
-    {"serve": serve, "seed": seed, "run": run, "start": start_one, "finish": finish_one, "status": status}[
+    {"serve": serve, "seed": seed, "run": run, "start": start_one, "finish": finish_one, "status": status,
+     "clear": clear}[
         args.action](args)
 
 
