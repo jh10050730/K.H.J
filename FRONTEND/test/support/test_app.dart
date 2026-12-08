@@ -34,12 +34,14 @@ Future<TestApp> makeApp({
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
-  final fakeRepo = repo ?? (FakeRepository()
-    ..deviceList = [
-      device('demo-01'),
-      device('dryer-02', state: 'not_used', available: true),
-      device('dryer-24', state: 'unavailable', unavailable: true),
-    ]);
+  final fakeRepo =
+      repo ??
+      (FakeRepository()
+        ..deviceList = [
+          device('demo-01'),
+          device('dryer-02', state: 'not_used', available: true),
+          device('dryer-24', state: 'unavailable', unavailable: true),
+        ]);
   final fakeAuth = auth ?? FakeAuthRepository();
   final fakeAdmin = admin ?? FakeAdminRepository();
   if (loggedOut) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jhy_flutter_app/widgets.dart';
 import 'package:jhy_flutter_app/app_theme.dart';
 import 'package:jhy_flutter_app/core/api_client.dart';
 import 'package:jhy_flutter_app/core/app_services.dart';
@@ -152,7 +153,7 @@ void main() {
       final app = await openApp(tester, auth: auth, loggedOut: true);
       await logIn(tester, password: 'wrong-pass');
       expect(
-        find.text('아이디 또는 비밀번호가 올바르지 않습니다. 입력한 정보를 다시 확인해 주세요.'),
+        find.text(keepWords('아이디 또는 비밀번호가 올바르지 않습니다. 입력한 정보를 다시 확인해 주세요.')),
         findsOneWidget,
       );
       expect(find.byKey(const Key('roomPager')), findsNothing);
@@ -675,8 +676,8 @@ void main() {
       'yyyg',
     );
     await tester.pumpAndSettle();
-    expect(find.text('비밀번호는 8자 이상 입력해 주세요.'), findsOneWidget);
-    expect(find.text('비밀번호가 일치하지 않습니다.'), findsOneWidget);
+    expect(find.text(keepWords('비밀번호는 8자 이상 입력해 주세요.')), findsOneWidget);
+    expect(find.text(keepWords('비밀번호가 일치하지 않습니다.')), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const Key('signupPassword')),
@@ -688,7 +689,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('비밀번호가 일치하지 않습니다.'), findsNothing);
-    expect(find.text('비밀번호 일치'), findsOneWidget);
+    expect(find.text(keepWords('비밀번호 일치')), findsOneWidget);
     await tester.tap(find.byKey(const Key('signupNext')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('signupEmail')), findsOneWidget);
@@ -702,10 +703,10 @@ void main() {
     await tester.tap(sendCode);
     await tester.pump();
     expect(find.text('30초'), findsOneWidget);
-    expect(find.text('인증번호를 보냈어요. 남은 시간 03:00'), findsOneWidget);
+    expect(find.text(keepWords('인증번호를 보냈어요. 남은 시간 03:00')), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('29초'), findsOneWidget);
-    expect(find.text('인증번호를 보냈어요. 남은 시간 02:59'), findsOneWidget);
+    expect(find.text(keepWords('인증번호를 보냈어요. 남은 시간 02:59')), findsOneWidget);
 
     // 30초가 지나면 유효 시간이 남아 있어도 재전송할 수 있다.
     await tester.pump(const Duration(seconds: 29));
@@ -713,7 +714,7 @@ void main() {
     await tester.tap(sendCode);
     await tester.pump();
     expect(find.text('30초'), findsOneWidget);
-    expect(find.text('인증번호를 보냈어요. 남은 시간 03:00'), findsOneWidget);
+    expect(find.text(keepWords('인증번호를 보냈어요. 남은 시간 03:00')), findsOneWidget);
 
     // 이메일을 고치면 이전 번호는 못 쓰니 바로 새로 보낼 수 있다.
     await tester.enterText(
@@ -734,7 +735,7 @@ void main() {
     // 3분이 지나면 만료 안내와 재전송 버튼이 나오고 다음으로 넘어갈 수 없다.
     await tester.pump(const Duration(minutes: 3));
     expect(find.text('재전송'), findsOneWidget);
-    expect(find.text('인증 시간이 만료됐어요. 다시 요청해 주세요.'), findsOneWidget);
+    expect(find.text(keepWords('인증 시간이 만료됐어요. 다시 요청해 주세요.')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('signupCode')), '012345');
     await tester.pump();
     await tester.tap(find.byKey(const Key('signupNext')));
@@ -822,14 +823,17 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('sendSignupCode')));
     await tester.pumpAndSettle();
-    expect(find.text('학교 이메일(@dsm.hs.kr)만 사용할 수 있어요.'), findsOneWidget);
+    expect(
+      find.text(keepWords('학교 이메일(@dsm.hs.kr)만 사용할 수 있어요.')),
+      findsOneWidget,
+    );
     expect(app.auth.calls, isNot(contains('sendSignupCode:a@gmail.com')));
 
     await tester.enterText(find.byKey(const Key('signupEmail')), 'a@dsm.hs.kr');
     await tester.pump();
     await tester.tap(find.byKey(const Key('sendSignupCode')));
     await tester.pumpAndSettle();
-    expect(find.text('이미 가입된 이메일입니다.'), findsOneWidget);
+    expect(find.text(keepWords('이미 가입된 이메일입니다.')), findsOneWidget);
     expect(find.text('03:00'), findsNothing);
     await closeApp(tester, app);
   });

@@ -44,7 +44,11 @@ abstract class AuthRepository {
   });
 
   /// 관리자 로그인 2단계: 이메일로 받은 인증번호 확인.
-  Future<void> verifyLoginCode(String email, String code, {bool remember = false});
+  Future<void> verifyLoginCode(
+    String email,
+    String code, {
+    bool remember = false,
+  });
 
   /// 서버에 묻지 않고 이 기기의 로그인 쿠키만 지운다(자동 로그인을 끈 채 앱을 다시 켰을 때).
   Future<void> forgetLocalSession();
@@ -135,11 +139,11 @@ class ApiAuthRepository implements AuthRepository {
     String? number,
     Gender? gender,
   }) async => UserProfile.fromJson(
-        await api.patch<Map<String, dynamic>>(
-          '/api/v1/users/me',
-          body: {'name': ?name, 'number': ?number, 'gender': ?gender?.api},
-        ),
-      );
+    await api.patch<Map<String, dynamic>>(
+      '/api/v1/users/me',
+      body: {'name': ?name, 'number': ?number, 'gender': ?gender?.api},
+    ),
+  );
 
   @override
   Future<void> sendSignupCode(String email) =>
@@ -187,10 +191,10 @@ class ApiAuthRepository implements AuthRepository {
       _result('/api/v1/change/password_auth', {'password': current});
 
   @override
-  Future<void> changePassword(String next) => _result('/api/v1/change/password', {
-    'password': next,
-    'password_confirm': next,
-  });
+  Future<void> changePassword(String next) => _result(
+    '/api/v1/change/password',
+    {'password': next, 'password_confirm': next},
+  );
 
   /// 이전 인증번호 확인 응답의 `massage` 키도 지원한다.
   Future<void> _result(String path, Map<String, Object?> body) async {

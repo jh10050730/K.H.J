@@ -1,7 +1,8 @@
 /// 서버 시각은 UTC 문자열이다(대부분 끝에 Z, `/state/all`만 Z가 없다).
 DateTime? parseUtc(String? value) {
   if (value == null || value.isEmpty) return null;
-  final hasZone = value.endsWith('Z') || RegExp(r'[+-]\d\d:\d\d$').hasMatch(value);
+  final hasZone =
+      value.endsWith('Z') || RegExp(r'[+-]\d\d:\d\d$').hasMatch(value);
   return DateTime.parse(hasZone ? value : '${value}Z').toUtc();
 }
 

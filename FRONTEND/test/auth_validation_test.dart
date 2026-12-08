@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jhy_flutter_app/widgets.dart';
 
 import 'support/test_app.dart';
 
@@ -31,8 +32,11 @@ void main() {
     await _fill(tester, email: '5555');
     await tester.tap(find.text('인증 번호 발송'));
     await tester.pump();
-    expect(find.text('이메일 형식이 올바르지 않아요.'), findsOneWidget);
-    expect(app.auth.calls.where((c) => c.startsWith('forgotPassword')), isEmpty);
+    expect(find.text(keepWords('이메일 형식이 올바르지 않아요.')), findsOneWidget);
+    expect(
+      app.auth.calls.where((c) => c.startsWith('forgotPassword')),
+      isEmpty,
+    );
     await closeApp(tester, app);
   });
 
@@ -42,8 +46,14 @@ void main() {
     await _fill(tester, grade: '5555', classroom: '555', number: '555');
     await tester.tap(find.text('인증 번호 발송'));
     await tester.pump();
-    expect(find.text('학년·반은 숫자 1자리, 번호는 1~2자리로 입력해 주세요.'), findsOneWidget);
-    expect(app.auth.calls.where((c) => c.startsWith('forgotPassword')), isEmpty);
+    expect(
+      find.text(keepWords('학년·반은 숫자 1자리, 번호는 1~2자리로 입력해 주세요.')),
+      findsOneWidget,
+    );
+    expect(
+      app.auth.calls.where((c) => c.startsWith('forgotPassword')),
+      isEmpty,
+    );
     await closeApp(tester, app);
   });
 
@@ -52,7 +62,7 @@ void main() {
     await _openForgot(tester);
     await tester.tap(find.text('인증 번호 발송'));
     await tester.pump();
-    expect(find.text('모든 칸을 입력해 주세요.'), findsOneWidget);
+    expect(find.text(keepWords('모든 칸을 입력해 주세요.')), findsOneWidget);
     await closeApp(tester, app);
   });
 
@@ -62,7 +72,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('signupNext')));
     await tester.pump();
-    expect(find.text('학년·반·번호를 모두 골라 주세요.'), findsOneWidget);
+    expect(find.text(keepWords('학년·반·번호를 모두 골라 주세요.')), findsOneWidget);
     await closeApp(tester, app);
   });
 }

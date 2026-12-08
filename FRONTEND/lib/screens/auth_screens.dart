@@ -232,7 +232,7 @@ class _LoginScreenState extends State<LoginScreen> {
             key: const Key('loginError'),
             padding: const EdgeInsets.only(left: 4, top: 4),
             child: Text(
-              _error!,
+              keepWords(_error!),
               style: TextStyle(
                 color: context.jhy.redText,
                 fontSize: 12,
@@ -507,7 +507,7 @@ class _SignupScreenState extends State<SignupScreen> {
         key: const Key('signupDoneDialog'),
         backgroundColor: context.jhy.surface,
         title: const Text('가입이 완료됐어요'),
-        content: const Text('로그인 화면에서 방금 만든 계정으로 로그인해 주세요.'),
+        content: Text(keepWords('로그인 화면에서 방금 만든 계정으로 로그인해 주세요.')),
         actions: [
           TextButton(
             key: const Key('signupGoLogin'),
@@ -944,7 +944,7 @@ class _FieldMessage extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.only(left: 4, top: 6),
       child: Text(
-        text,
+        keepWords(text),
         style: TextStyle(
           color: error != null
               ? context.jhy.redText
@@ -1937,7 +1937,7 @@ class _LoginCodeDialogState extends State<_LoginCodeDialog> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                _error!,
+                keepWords(_error!),
                 key: const Key('loginCodeError'),
                 style: TextStyle(color: context.jhy.redText, fontSize: 12),
               ),

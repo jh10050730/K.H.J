@@ -17,6 +17,7 @@ abstract class Repository {
   Future<void> addFavorite(String deviceId);
   Future<void> removeFavorite(String deviceId);
   Future<int> pollSeconds();
+
   /// [pinnedOnly]면 홈 화면에 띄우는 고정 공지만.
   Future<List<Notice>> notices({bool pinnedOnly = false});
   Future<void> registerPushToken(String token);

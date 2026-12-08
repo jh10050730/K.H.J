@@ -28,10 +28,7 @@ void main() {
   });
 
   test('Z 없는 시각(/state/all)도 UTC로 읽는다', () {
-    expect(
-      parseUtc('2026-12-01T11:19:58.073290')!.isUtc,
-      true,
-    );
+    expect(parseUtc('2026-12-01T11:19:58.073290')!.isUtc, true);
     expect(parseUtc(null), isNull);
   });
 

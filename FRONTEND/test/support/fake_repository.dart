@@ -96,7 +96,8 @@ class FakeRepository implements Repository {
   Future<void> unsubscribe(String deviceId) async => unsubscribed.add(deviceId);
 
   @override
-  Future<void> addFavorite(String deviceId) async => favoriteAdded.add(deviceId);
+  Future<void> addFavorite(String deviceId) async =>
+      favoriteAdded.add(deviceId);
 
   @override
   Future<void> removeFavorite(String deviceId) async =>

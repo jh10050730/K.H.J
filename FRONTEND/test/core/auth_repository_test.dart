@@ -88,16 +88,15 @@ void main() {
 
   test('두 이메일 인증 경로 모두 message를 우선한다', () async {
     final (repo, _) = _make(
-      (_) => jsonBody({
-        'success': false,
-        'message': '새 응답',
-        'massage': '이전 응답',
-      }),
+      (_) =>
+          jsonBody({'success': false, 'message': '새 응답', 'massage': '이전 응답'}),
     );
     for (final verify in [repo.verifySignupCode, repo.verifyForgotCode]) {
       await expectLater(
         verify('a@dsm.hs.kr', '123456'),
-        throwsA(isA<ApiException>().having((e) => e.message, 'message', '새 응답')),
+        throwsA(
+          isA<ApiException>().having((e) => e.message, 'message', '새 응답'),
+        ),
       );
     }
   });

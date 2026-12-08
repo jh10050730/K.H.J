@@ -26,7 +26,10 @@ Future<(LiveAppState, FakeRepository, SharedPreferences)> _make({
   SharedPreferences.setMockInitialValues(prefs);
   final sp = await SharedPreferences.getInstance();
   final repo = FakeRepository()
-    ..deviceList = [device('demo-01'), device('dryer-02', state: 'not_used', available: true)];
+    ..deviceList = [
+      device('demo-01'),
+      device('dryer-02', state: 'not_used', available: true),
+    ];
   final state = LiveAppState(repo: repo, prefs: sp, deviceIds: _ids);
   return (state, repo, sp);
 }
@@ -56,8 +59,7 @@ void main() {
     repo.deviceList = [device('demo-01', state: 'completed', available: true)];
     final refreshed = Completer<void>();
     state.addListener(() {
-      if (!refreshed.isCompleted &&
-          state.statusOf(_d1)?.state == 'completed') {
+      if (!refreshed.isCompleted && state.statusOf(_d1)?.state == 'completed') {
         refreshed.complete();
       }
     });
@@ -186,7 +188,9 @@ void main() {
           'subscribedIds': ['demo-01'],
         },
       );
-      repo.deviceList = [device('demo-01', state: 'completed', available: true)];
+      repo.deviceList = [
+        device('demo-01', state: 'completed', available: true),
+      ];
       expect(state.hasAlert(_d1), true);
       await state.refresh();
       expect(state.hasAlert(_d1), false);
@@ -287,9 +291,11 @@ void main() {
       repo.deviceList = [device('demo-01')];
       await state.refresh();
       await state.toggleAlert(_d1);
-      state.handlePush(
-        {'type': 'run_end', 'device_id': 'demo-01', 'state': 'completed'},
-      );
+      state.handlePush({
+        'type': 'run_end',
+        'device_id': 'demo-01',
+        'state': 'completed',
+      });
       expect(state.inbox.single.title, 'M-1 건조가 끝났어요');
       expect(state.inbox.single.kind, KhjNotificationKind.done);
       expect(state.hasAlert(_d1), false);
@@ -298,9 +304,11 @@ void main() {
 
     test('중단 푸시는 중단 문구로 쌓인다', () async {
       final (state, _, _) = await _make();
-      state.handlePush(
-        {'type': 'run_end', 'device_id': 'demo-01', 'state': 'stopped'},
-      );
+      state.handlePush({
+        'type': 'run_end',
+        'device_id': 'demo-01',
+        'state': 'stopped',
+      });
       expect(state.inbox.single.title, 'M-1 건조가 중단됐어요');
       expect(state.inbox.single.kind, KhjNotificationKind.stopped);
       state.dispose();
@@ -323,12 +331,16 @@ void main() {
       repo.deviceList = [device('demo-01')];
       await state.refresh();
       await state.toggleAlert(_d1);
-      repo.deviceList = [device('demo-01', state: 'completed', available: true)];
+      repo.deviceList = [
+        device('demo-01', state: 'completed', available: true),
+      ];
       await state.refresh();
       expect(state.inbox, hasLength(1));
-      state.handlePush(
-        {'type': 'run_end', 'device_id': 'demo-01', 'state': 'completed'},
-      );
+      state.handlePush({
+        'type': 'run_end',
+        'device_id': 'demo-01',
+        'state': 'completed',
+      });
       expect(state.inbox, hasLength(1));
       state.dispose();
     });
@@ -425,7 +437,11 @@ void main() {
     });
 
     test('로그인 데이터 불러오기는 서버 구독 목록으로 알림 신청을 덮어쓴다', () async {
-      final (state, repo, sp) = await _make(prefs: {'subscribedIds': ['dryer-02']});
+      final (state, repo, sp) = await _make(
+        prefs: {
+          'subscribedIds': ['dryer-02'],
+        },
+      );
       addTearDown(state.dispose);
       repo.subscriptionList = [device('demo-01')];
       await state.loadAccount();

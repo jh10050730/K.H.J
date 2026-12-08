@@ -56,9 +56,7 @@ void main() {
 
   test('401은 unauthorized 예외이고 unauthorizedEvents로 알린다', () async {
     final client = _client(
-      _FakeAdapter(
-        (_) => _json({'detail': '유효하지 않거나 만료된 세션입니다.'}, 401),
-      ),
+      _FakeAdapter((_) => _json({'detail': '유효하지 않거나 만료된 세션입니다.'}, 401)),
     );
     var events = 0;
     client.unauthorizedEvents.stream.listen((_) => events++);
@@ -216,7 +214,8 @@ void main() {
           {
             'type': 'value_error',
             'loc': ['body', 'email'],
-            'msg': 'value is not a valid email address: The part after the @-sign is not valid. It should have a period.',
+            'msg':
+                'value is not a valid email address: The part after the @-sign is not valid. It should have a period.',
           },
         ],
       }, 422);
@@ -239,7 +238,11 @@ void main() {
     test('알 수 없는 영어 검증 오류는 일반 한국어 안내', () async {
       final msg = await messageFor({
         'detail': [
-          {'type': 'x', 'loc': ['body', 'foo'], 'msg': 'Something odd'},
+          {
+            'type': 'x',
+            'loc': ['body', 'foo'],
+            'msg': 'Something odd',
+          },
         ],
       }, 422);
       expect(msg, '입력한 내용을 다시 확인해 주세요.');
