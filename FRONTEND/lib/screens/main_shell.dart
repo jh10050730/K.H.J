@@ -84,7 +84,6 @@ class _MainShellState extends State<MainShell> {
         openDrawer: _openSettings,
         userState: _mockState,
         focusRequest: _dryerFocusRequest,
-        reserveBottomNav: true,
         gender: _session?.user?.gender,
       ),
       MyScreen(

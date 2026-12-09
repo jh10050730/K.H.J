@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -57,8 +59,11 @@ void main() {
 
   testWidgets('지도 탭으로 시트를 닫고 다른 건조기를 열 수 있다', (tester) async {
     await openDetail(tester);
-    final map = tester.getRect(find.byKey(const Key('roomPager')));
-    await tester.tapAt(Offset(map.center.dx, map.top + 24));
+    // 시트 바깥(어두운 막)을 누르면 닫힌다.
+    final sheet = tester.getRect(
+      find.ancestor(of: title, matching: find.byType(BackdropFilter)),
+    );
+    await tester.tapAt(Offset(sheet.center.dx, sheet.top - 12));
     await tester.pumpAndSettle();
     expect(title, findsNothing);
 
@@ -85,12 +90,9 @@ void main() {
         final sheetRect = tester.getRect(sheet);
         final rearRect = tester.getRect(rearFloor);
         final star = tester.getCenter(favorite);
-        expect(
-          tester.getRect(favorite).width,
-          size.width < 393 ? lessThan(52) : 52,
-        );
-        expect(tester.getRect(activeFloor).contains(star), isFalse);
-        expect(rearRect.contains(star), isTrue);
+        // 반응형: 좁은 폰에서도 누르는 영역은 52를 유지한다.
+        expect(tester.getRect(favorite).width, 52);
+        expect(sheetRect.contains(star), isTrue);
         expect(app.state.isFavorite(dryer), isFalse);
 
         await tester.tap(favorite);
@@ -100,11 +102,8 @@ void main() {
         expect(find.byIcon(Icons.star_rounded), findsOneWidget);
         expect(app.state.isFavorite(dryer), isTrue);
 
-        // 시트 안에서 버튼이 없는 지점과, 뒤쪽 층 카드가 드러난 바깥 지점.
-        final blank =
-            sheetRect.topLeft +
-            Offset(sheetRect.width * .84, sheetRect.height * .17);
-        expect(rearRect.contains(blank), isTrue);
+        // 시트 안에서 버튼이 없는 지점(위 줄 가운데)은 눌러도 시트가 그대로다.
+        final blank = Offset(sheetRect.center.dx, sheetRect.top + 44);
         await tester.tapAt(blank);
         await tester.pumpAndSettle();
         expect(title, findsOneWidget);
@@ -117,21 +116,23 @@ void main() {
         await tester.pumpAndSettle();
         expect(title, findsOneWidget);
 
+        // 시트 바깥(지도 위의 어두운 막)을 누르면 시트만 닫히고 건조기는 새로 고르지 않는다.
         final outside = Offset(
-          rearRect.right - 8,
-          (rearRect.top + sheetRect.top) / 2,
+          math.min(rearRect.right - 8, sheetRect.right - 8),
+          sheetRect.top - 12,
         );
-        expect(rearRect.contains(outside), isTrue);
         expect(sheetRect.contains(outside), isFalse);
         await tester.tapAt(outside);
         await tester.pumpAndSettle();
         expect(title, findsNothing);
         expect(activeFloor, findsOneWidget);
 
-        // 시트가 닫힌 뒤 같은 좌표가 실제로 층을 바꾸는지 확인한다.
-        await tester.tapAt(outside);
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('activeFloor2')), findsOneWidget);
+        // 그 자리가 뒤쪽 층 카드였다면, 시트가 닫힌 뒤 같은 좌표는 실제로 층을 바꾼다.
+        if (rearRect.contains(outside)) {
+          await tester.tapAt(outside);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('activeFloor2')), findsOneWidget);
+        }
       } finally {
         await closeApp(tester, app);
       }

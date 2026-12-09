@@ -23,7 +23,6 @@ class HomeScreen extends StatefulWidget {
     this.onOpenLog,
     this.userState,
     this.focusRequest,
-    this.reserveBottomNav = false,
     this.gender,
   });
 
@@ -36,7 +35,6 @@ class HomeScreen extends StatefulWidget {
   final ValueChanged<DryerRef>? onOpenLog;
   final LiveAppState? userState;
   final ValueNotifier<DryerRef?>? focusRequest;
-  final bool reserveBottomNav;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -196,160 +194,163 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// 지도 그림의 설계 크기. 판 두 장(층)이 겹친 배치도라 비율을 지키며 남는 공간에 맞춰 늘이고 줄인다.
+  static const _mapSize = Size(393, 430);
+
   Widget _buildMap(BuildContext context) {
-    return ClipRect(
-      child: DesignCanvas(
-        minHeight: 808,
-        // 짧은 화면은 예전처럼 전체를 줄여 한 화면에 담는다(아래 시트·메뉴가 있어 스크롤하지 않는다).
-        builder: (context, designHeight, scale) {
-          final navClearance = widget.reserveBottomNav
-              ? jhyNavClearance(context) - 8
-              : 0.0;
-          // 아래 메뉴에 가리지 않는 내용의 끝(설계 단위).
-          final contentBottom = designHeight - navClearance / scale;
-          // 공지 띠가 있으면 맨 위에 두고 제목부터 아래 내용을 내린다(아래 공간은 넉넉하다).
-          final notices = _homeNotices;
-          final shift = notices.isEmpty ? 0.0 : 46.0;
-          final sheetTop = widget.adminMode
-              ? 329.0
-              : math.min(329.0, math.max(190.0, contentBottom - 322));
-          return Stack(
+    // 아래 떠 있는 메뉴에 가리지 않도록 비울 높이(논리 픽셀).
+    final navClearance = jhyNavClearance(context) - 8;
+    final notices = _homeNotices;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Stack(
             children: [
-              ScreenHeader(openDrawer: widget.openDrawer),
-              // 공지 띠는 맨 위(제목 위)에 두어 '건조기 현황' 흐름을 끊지 않는다.
-              if (notices.isNotEmpty)
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  top: 56,
-                  height: 38,
-                  child: _HomeNoticeBanner(notices: notices),
-                ),
-              Positioned(
-                left: 16,
-                top: 58 + shift,
-                child: const Text(
-                  '건조기 현황',
-                  style: TextStyle(
-                    fontSize: 24,
-                    height: 1.2,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.7,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ScreenHeader(openDrawer: widget.openDrawer),
+                  // 공지 띠는 맨 위(제목 위)에 두어 '건조기 현황' 흐름을 끊지 않는다.
+                  if (notices.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 7, 16, 0),
+                      child: SizedBox(
+                        height: 38,
+                        child: _HomeNoticeBanner(notices: notices),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 9, 16, 0),
+                    child: const Text(
+                      '건조기 현황',
+                      style: TextStyle(
+                        fontSize: 24,
+                        height: 1.2,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.7,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              Positioned(
-                left: 17,
-                right: 17,
-                top: 91 + shift,
-                child: Text(
-                  keepWords(
-                    widget.userState?.loadError ??
-                        (widget.userState?.loading ?? false
-                            ? '건조기 상태를 불러오는 중이에요…'
-                            : '사용 가능한 세탁기를 확인하고 이용해보세요.'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(17, 4, 17, 0),
+                    child: Text(
+                      keepWords(
+                        widget.userState?.loadError ??
+                            (widget.userState?.loading ?? false
+                                ? '건조기 상태를 불러오는 중이에요…'
+                                : '사용 가능한 세탁기를 확인하고 이용해보세요.'),
+                      ),
+                      key: const Key('homeSubtitle'),
+                      style: TextStyle(
+                        color: widget.userState?.loadError != null
+                            ? context.jhy.redText
+                            : context.jhy.secondaryText,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
-                  key: const Key('homeSubtitle'),
-                  style: TextStyle(
-                    color: widget.userState?.loadError != null
-                        ? context.jhy.redText
-                        : context.jhy.secondaryText,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+                  // 좁은 폰이나 큰 글씨에서는 범례가 다음 줄로 넘어간다.
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(17, 12, 17, 0),
+                    child: Wrap(
+                      spacing: 16,
+                      runSpacing: 6,
+                      children: [
+                        _Legend(color: JhyColors.green, label: '사용 가능'),
+                        _Legend(color: JhyColors.cyan, label: '사용 중'),
+                        _Legend(color: JhyColors.red, label: '사용 불가'),
+                        _Legend(color: JhyColors.purple, label: '세탁기'),
+                      ],
+                    ),
                   ),
-                ),
-              ),
-              Positioned(
-                left: 17,
-                top: 121 + shift,
-                child: const Row(
-                  children: [
-                    _Legend(color: JhyColors.green, label: '사용 가능'),
-                    SizedBox(width: 16),
-                    _Legend(color: JhyColors.cyan, label: '사용 중'),
-                    SizedBox(width: 16),
-                    _Legend(color: JhyColors.red, label: '사용 불가'),
-                    SizedBox(width: 16),
-                    _Legend(color: JhyColors.purple, label: '세탁기'),
-                  ],
-                ),
-              ),
-              Positioned(
-                left: 17,
-                top: 153 + shift,
-                width: 360,
-                height: 26,
-                child: Row(
-                  children: [
-                    for (final index in _visibleRooms)
-                      SizedBox(
-                        width: 360 / _visibleRooms.length,
-                        child: InkWell(
-                          key: Key('roomTab$index'),
-                          overlayColor: const WidgetStatePropertyAll(
-                            Colors.transparent,
-                          ),
-                          onTap: () => _selectRoom(index),
-                          child: Stack(
-                            alignment: Alignment.topCenter,
-                            children: [
-                              Text(
-                                _rooms[index],
-                                style: TextStyle(
-                                  color: _room == index
-                                      ? context.jhy.emphasis
-                                      : context.jhy.subtle,
-                                  fontSize: _room == index ? 16 : 14,
-                                  fontWeight: _room == index
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(17, 12, 17, 0),
+                    child: Row(
+                      children: [
+                        for (final index in _visibleRooms)
+                          Expanded(
+                            child: InkWell(
+                              key: Key('roomTab$index'),
+                              overlayColor: const WidgetStatePropertyAll(
+                                Colors.transparent,
                               ),
-                              if (_room == index)
-                                Positioned(
-                                  bottom: 0,
-                                  width: 84,
-                                  height: 2,
-                                  child: ColoredBox(
-                                    color: context.jhy.emphasis,
+                              onTap: () => _selectRoom(index),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _rooms[index],
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: _room == index
+                                          ? context.jhy.emphasis
+                                          : context.jhy.subtle,
+                                      fontSize: _room == index ? 16 : 14,
+                                      fontWeight: _room == index
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  SizedBox(
+                                    width: 84,
+                                    height: 2,
+                                    child: _room == index
+                                        ? ColoredBox(
+                                            color: context.jhy.emphasis,
+                                          )
+                                        : null,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  // 지도: 남은 공간에 비율을 지키며 맞춘다(아래 메뉴 자리는 비운다).
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: navClearance),
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          final scale = math.max(
+                            0.0,
+                            math.min(
+                              math.min(
+                                box.maxWidth / _mapSize.width,
+                                box.maxHeight / _mapSize.height,
+                              ),
+                              1.3,
+                            ),
+                          );
+                          return Align(
+                            alignment: Alignment.topCenter,
+                            child: SizedBox(
+                              key: const Key('homeMapArea'),
+                              width: _mapSize.width * scale,
+                              height: _mapSize.height * scale,
+                              child: FittedBox(
+                                fit: BoxFit.fill,
+                                child: SizedBox.fromSize(
+                                  size: _mapSize,
+                                  child: MediaQuery.withNoTextScaling(
+                                    child: _buildPager(),
                                   ),
                                 ),
-                            ],
-                          ),
-                        ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                  ],
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 179 + shift,
-                height: 430,
-                child: PageView.builder(
-                  key: const Key('roomPager'),
-                  controller: _roomController,
-                  itemCount: _visibleRooms.length,
-                  onPageChanged: _onRoomChanged,
-                  itemBuilder: (context, page) {
-                    final room = _visibleRooms[page];
-                    final mapRoom = _mapRoomFor(room);
-                    return _LaundryMap(
-                      room: mapRoom,
-                      secondFloor: _secondFloors[room],
-                      onFloorChanged: (second) => setState(() {
-                        _secondFloors[room] = second;
-                        _selectedMachine = null;
-                      }),
-                      adminMode: widget.adminMode,
-                      stateOf: (machine) => _stateFor(room, machine),
-                      selectedMachine: room == _room ? _selectedMachine : null,
-                      onSelected: (machine) => setState(() {
-                        _selectedMachine = machine;
-                      }),
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                ],
               ),
               Positioned.fill(
                 child: IgnorePointer(
@@ -366,10 +367,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+              // 상세 시트: 내용 높이만큼 아래에서 올라온다. 너무 길면 시트 안에서 스크롤한다.
               Positioned(
                 left: 0,
                 right: 0,
-                top: sheetTop,
                 bottom: 0,
                 child: AnimatedSwitcher(
                   duration: jhyMotion(context, 280),
@@ -388,7 +389,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   // 사라지는 시트는 _selectedMachine이 이미 null이라 눌리면 안 된다.
                   layoutBuilder: (current, previous) => Stack(
-                    fit: StackFit.expand,
+                    alignment: Alignment.bottomCenter,
                     children: [
                       for (final child in previous) IgnorePointer(child: child),
                       ?current,
@@ -398,19 +399,46 @@ class _HomeScreenState extends State<HomeScreen> {
                       ? const SizedBox.shrink(key: ValueKey('noDetail'))
                       : KeyedSubtree(
                           key: ValueKey('detail$_room:$_selectedMachine'),
-                          child: _buildDetail(
-                            context,
-                            designHeight - contentBottom,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: MediaQuery.sizeOf(context).height * .8,
+                            ),
+                            child: _buildDetail(context, navClearance),
                           ),
                         ),
                 ),
               ),
             ],
-          );
-        },
+          ),
+        ),
       ),
     );
   }
+
+  Widget _buildPager() => PageView.builder(
+    key: const Key('roomPager'),
+    controller: _roomController,
+    itemCount: _visibleRooms.length,
+    onPageChanged: _onRoomChanged,
+    itemBuilder: (context, page) {
+      final room = _visibleRooms[page];
+      final mapRoom = _mapRoomFor(room);
+      return _LaundryMap(
+        room: mapRoom,
+        secondFloor: _secondFloors[room],
+        onFloorChanged: (second) => setState(() {
+          _secondFloors[room] = second;
+          _selectedMachine = null;
+        }),
+        adminMode: widget.adminMode,
+        stateOf: (machine) => _stateFor(room, machine),
+        selectedMachine: room == _room ? _selectedMachine : null,
+        onSelected: (machine) => setState(() {
+          _selectedMachine = machine;
+        }),
+      );
+    },
+  );
 
   Widget _buildDetail(BuildContext context, double navClearance) {
     final machine = _selectedMachine!;
@@ -472,6 +500,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final status = state?.statusOf(dryer);
     return _MachineDetail(
+      navClearance: navClearance,
       dryer: dryer,
       state: machineState,
       description: _describe(machineState, status),
@@ -946,6 +975,7 @@ class _MachineDot extends StatelessWidget {
 
 class _MachineDetail extends StatelessWidget {
   const _MachineDetail({
+    required this.navClearance,
     required this.dryer,
     required this.state,
     required this.description,
@@ -958,6 +988,8 @@ class _MachineDetail extends StatelessWidget {
     required this.onFavorite,
   });
 
+  /// 아래 떠 있는 메뉴에 가리지 않게 비울 높이.
+  final double navClearance;
   final DryerRef dryer;
   final _MachineState state;
 
@@ -1026,97 +1058,99 @@ class _MachineDetail extends StatelessWidget {
               top: BorderSide(color: context.jhy.sheetBorder, width: .7),
             ),
           ),
-          child: Stack(
-            children: [
-              Positioned(
-                left: 20,
-                top: 20,
-                height: 44,
-                child: PressableScale(
-                  enabled: onReport != null && !reported && !isUnavailable,
-                  child: OutlinedButton.icon(
-                    key: const Key('machineReportButton'),
-                    onPressed: reported || isUnavailable ? null : onReport,
-                    style: OutlinedButton.styleFrom(
-                      disabledForegroundColor: context.jhy.secondaryText,
-                      disabledBackgroundColor: context.jhy.reportDisabledFill,
-                      foregroundColor: context.jhy.errorSoft,
-                      backgroundColor: const Color(0x26FF3B30),
-                      side: BorderSide.none,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      shape: const StadiumBorder(),
-                      textStyle: const TextStyle(
-                        fontFamily: 'Pretendard',
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    icon: const Icon(Icons.flag_outlined, size: 19),
-                    label: JhyValueTransition(
-                      scale: false,
-                      child: Text(reported ? '신고 완료' : '신고하기'),
-                    ),
-                  ),
-                ),
-              ),
-              if (state != _MachineState.unlinked)
-                Positioned(
-                  right: 70,
-                  top: 18,
-                  width: 52,
-                  height: 52,
-                  child: Semantics(
-                    button: true,
-                    label: favorite ? '즐겨찾기 해제' : '즐겨찾기 추가',
-                    child: IconButton(
-                      key: const Key('machineFavoriteButton'),
-                      tooltip: favorite ? '즐겨찾기 해제' : '즐겨찾기 추가',
-                      padding: EdgeInsets.zero,
-                      onPressed: onFavorite,
-                      icon: JhyValueTransition(
-                        child: _FavoriteStar(
-                          key: ValueKey(favorite),
-                          filled: favorite,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              // 닫기는 별과 떨어뜨리고, 누르는 영역을 52로 넓힌다(아이콘은 28).
-              Positioned(
-                right: 14,
-                top: 18,
-                width: 52,
-                height: 52,
-                child: Semantics(
-                  button: true,
-                  label: '상세 닫기',
-                  child: Tooltip(
-                    message: '상세 닫기',
-                    child: InkWell(
-                      key: const Key('machineCloseButton'),
-                      customBorder: const CircleBorder(),
-                      onTap: onClose,
-                      child: Center(
-                        child: SvgPicture.asset(
-                          'assets/figma/detail_close.svg',
-                          width: 28,
-                          height: 28,
-                          colorFilter: ColorFilter.mode(
-                            context.jhy.secondaryText,
-                            BlendMode.srcIn,
+          padding: EdgeInsets.fromLTRB(20, 18, 14, navClearance),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    SizedBox(
+                      height: 44,
+                      child: PressableScale(
+                        enabled:
+                            onReport != null && !reported && !isUnavailable,
+                        child: OutlinedButton.icon(
+                          key: const Key('machineReportButton'),
+                          onPressed: reported || isUnavailable
+                              ? null
+                              : onReport,
+                          style: OutlinedButton.styleFrom(
+                            disabledForegroundColor: context.jhy.secondaryText,
+                            disabledBackgroundColor:
+                                context.jhy.reportDisabledFill,
+                            foregroundColor: context.jhy.errorSoft,
+                            backgroundColor: const Color(0x26FF3B30),
+                            side: BorderSide.none,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            shape: const StadiumBorder(),
+                            textStyle: const TextStyle(
+                              fontFamily: 'Pretendard',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          icon: const Icon(Icons.flag_outlined, size: 19),
+                          label: JhyValueTransition(
+                            scale: false,
+                            child: Text(reported ? '신고 완료' : '신고하기'),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                    const Spacer(),
+                    if (state != _MachineState.unlinked)
+                      SizedBox.square(
+                        dimension: 52,
+                        child: Semantics(
+                          button: true,
+                          label: favorite ? '즐겨찾기 해제' : '즐겨찾기 추가',
+                          child: IconButton(
+                            key: const Key('machineFavoriteButton'),
+                            tooltip: favorite ? '즐겨찾기 해제' : '즐겨찾기 추가',
+                            padding: EdgeInsets.zero,
+                            onPressed: onFavorite,
+                            icon: JhyValueTransition(
+                              child: _FavoriteStar(
+                                key: ValueKey(favorite),
+                                filled: favorite,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 4),
+                    // 닫기는 별과 떨어뜨리고, 누르는 영역을 52로 넓힌다(아이콘은 28).
+                    SizedBox.square(
+                      dimension: 52,
+                      child: Semantics(
+                        button: true,
+                        label: '상세 닫기',
+                        child: Tooltip(
+                          message: '상세 닫기',
+                          child: InkWell(
+                            key: const Key('machineCloseButton'),
+                            customBorder: const CircleBorder(),
+                            onTap: onClose,
+                            child: Center(
+                              child: SvgPicture.asset(
+                                'assets/figma/detail_close.svg',
+                                width: 28,
+                                height: 28,
+                                colorFilter: ColorFilter.mode(
+                                  context.jhy.secondaryText,
+                                  BlendMode.srcIn,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 68,
-                child: Row(
+                Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1146,12 +1180,8 @@ class _MachineDetail extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 129,
-                child: JhyValueTransition(
+                const SizedBox(height: 13),
+                JhyValueTransition(
                   scale: false,
                   child: Text.rich(
                     TextSpan(
@@ -1172,12 +1202,8 @@ class _MachineDetail extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 182,
-                child: JhyValueTransition(
+                const SizedBox(height: 18),
+                JhyValueTransition(
                   scale: false,
                   child: KeyedSubtree(
                     key: ValueKey(_detailLabel),
@@ -1194,110 +1220,116 @@ class _MachineDetail extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: 37,
-                top: 218,
-                width: 320,
-                height: 21,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        key: const Key('machineProgressFill'),
-                        child: TweenAnimationBuilder<double>(
-                          duration: jhyMotion(context, 300),
-                          curve: Curves.easeOutCubic,
-                          // This is a state accent; the device does not report duration.
-                          tween: Tween(begin: 0, end: isUsing ? .14 : .15),
-                          builder: (context, fill, _) =>
-                              TweenAnimationBuilder<Color?>(
-                                duration: jhyMotion(context, 280),
-                                curve: Curves.easeOutCubic,
-                                tween: ColorTween(end: _progressTint(context)),
-                                builder: (context, tint, _) => DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      // 라이트 모드의 흰 시트 위에서도 바가 보이게 연회색 바탕을 쓴다.
-                                      colors: [
-                                        tint!,
-                                        _progressTrack(context),
-                                        _progressTrack(context),
-                                      ],
-                                      stops: [0, fill, 1],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(17, 16, 23, 0),
+                  child: SizedBox(
+                    height: 21,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            key: const Key('machineProgressFill'),
+                            child: TweenAnimationBuilder<double>(
+                              duration: jhyMotion(context, 300),
+                              curve: Curves.easeOutCubic,
+                              // This is a state accent; the device does not report duration.
+                              tween: Tween(begin: 0, end: isUsing ? .14 : .15),
+                              builder: (context, fill, _) =>
+                                  TweenAnimationBuilder<Color?>(
+                                    duration: jhyMotion(context, 280),
+                                    curve: Curves.easeOutCubic,
+                                    tween: ColorTween(
+                                      end: _progressTint(context),
                                     ),
+                                    builder: (context, tint, _) => DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          // 라이트 모드의 흰 시트 위에서도 바가 보이게 연회색 바탕을 쓴다.
+                                          colors: [
+                                            tint!,
+                                            _progressTrack(context),
+                                            _progressTrack(context),
+                                          ],
+                                          stops: [0, fill, 1],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                            ),
+                          ),
+                          Center(
+                            child: JhyValueTransition(
+                              scale: false,
+                              child: KeyedSubtree(
+                                key: ValueKey(_progressLabel),
+                                child: Text(
+                                  keepWords(_progressLabel),
+                                  key: const Key('machineProgressLabel'),
+                                  style: const TextStyle(
+                                    color: Colors.black,
+                                    fontSize: 18,
+                                    height: 1,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
-                        ),
+                            ),
+                          ),
+                        ],
                       ),
-                      Center(
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(17, 28, 23, 16),
+                  child: SizedBox(
+                    height: 55,
+                    child: PressableScale(
+                      enabled: isUsing,
+                      child: FilledButton(
+                        key: const Key('machineAlertButton'),
+                        onPressed: isUsing ? onAlert : null,
+                        style: FilledButton.styleFrom(
+                          disabledBackgroundColor:
+                              context.jhy.alertDisabledFill,
+                          disabledForegroundColor:
+                              context.jhy.alertDisabledText,
+                          backgroundColor: alertEnabled
+                              ? context.jhy.alertEnabledFill
+                              : JhyColors.purple,
+                          foregroundColor: alertEnabled
+                              ? context.jhy.alertEnabledText
+                              : Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          side: isUsing && alertEnabled
+                              ? BorderSide(
+                                  color: context.jhy.alertEnabledBorder,
+                                )
+                              : null,
+                        ),
                         child: JhyValueTransition(
-                          scale: false,
-                          child: KeyedSubtree(
-                            key: ValueKey(_progressLabel),
-                            child: Text(
-                              keepWords(_progressLabel),
-                              key: const Key('machineProgressLabel'),
-                              style: const TextStyle(
-                                color: Colors.black,
-                                fontSize: 18,
-                                height: 1,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          child: Text(
+                            isUsing
+                                ? alertEnabled
+                                      ? '알림 설정 해제하기'
+                                      : '알림 보내기'
+                                : _stateLabel,
+                            key: ValueKey((isUsing, alertEnabled, state)),
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 37,
-                top: 267,
-                width: 320,
-                height: 55,
-                child: PressableScale(
-                  enabled: isUsing,
-                  child: FilledButton(
-                    key: const Key('machineAlertButton'),
-                    onPressed: isUsing ? onAlert : null,
-                    style: FilledButton.styleFrom(
-                      disabledBackgroundColor: context.jhy.alertDisabledFill,
-                      disabledForegroundColor: context.jhy.alertDisabledText,
-                      backgroundColor: alertEnabled
-                          ? context.jhy.alertEnabledFill
-                          : JhyColors.purple,
-                      foregroundColor: alertEnabled
-                          ? context.jhy.alertEnabledText
-                          : Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      side: isUsing && alertEnabled
-                          ? BorderSide(color: context.jhy.alertEnabledBorder)
-                          : null,
-                    ),
-                    child: JhyValueTransition(
-                      child: Text(
-                        isUsing
-                            ? alertEnabled
-                                  ? '알림 설정 해제하기'
-                                  : '알림 보내기'
-                            : _stateLabel,
-                        key: ValueKey((isUsing, alertEnabled, state)),
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1551,175 +1583,180 @@ class _AdminMachineDetail extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
-          padding: EdgeInsets.fromLTRB(28, 24, 28, math.max(175, navClearance)),
+          padding: EdgeInsets.fromLTRB(28, 24, 28, navClearance + 8),
           decoration: BoxDecoration(
             gradient: context.jhy.adminSheetGradient,
             border: Border(
               top: BorderSide(color: context.jhy.adminSheetBorder, width: .7),
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'M - $machine',
-                    style: const TextStyle(
-                      fontSize: 34,
-                      height: 1,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -1.1,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 11,
-                    height: 11,
-                    margin: const EdgeInsets.only(top: 1),
-                    decoration: BoxDecoration(
-                      color: stateColor,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    key: const Key('adminMachineClose'),
-                    tooltip: '상세 닫기',
-                    onPressed: onClose,
-                    icon: const Icon(Icons.close, size: 31),
-                    color: context.jhy.sheetClose,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 34,
-                      height: 34,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 7),
-              Text(
-                '건조기 ID : ${deviceId ?? '미연결'}',
-                style: TextStyle(
-                  color: context.jhy.muted,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 20),
-              JhyValueTransition(
-                scale: false,
-                child: Text.rich(
-                  TextSpan(
-                    text: '현재 상태 : ',
-                    children: [
-                      TextSpan(
-                        text: stateLabel,
-                        style: TextStyle(color: stateColor),
-                      ),
-                    ],
-                  ),
-                  key: ValueKey(view),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -.4,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Column(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 서버 last_updated_at은 작동 상태(사용 중·대기)가 바뀐 시각이다.
-                    // 이용 불가 설정·해제로는 바뀌지 않으므로 '작동 변경'이라고 쓴다.
                     Text(
-                      '마지막 작동 변경 : ${status?.lastUpdatedAt == null ? '-' : kstLabel(status!.lastUpdatedAt!)}',
+                      'M - $machine',
+                      style: const TextStyle(
+                        fontSize: 34,
+                        height: 1,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -1.1,
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                    Text('알림 신청 중인 인원 : ${status?.subscriberCount ?? 0}명'),
-                    if (status?.unavailableReason != null) ...[
-                      const SizedBox(height: 10),
-                      Text('사유 : ${status!.unavailableReason}'),
-                    ],
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 11,
+                      height: 11,
+                      margin: const EdgeInsets.only(top: 1),
+                      decoration: BoxDecoration(
+                        color: stateColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      key: const Key('adminMachineClose'),
+                      tooltip: '상세 닫기',
+                      onPressed: onClose,
+                      icon: const Icon(Icons.close, size: 31),
+                      color: context.jhy.sheetClose,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 34,
+                        height: 34,
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              const Spacer(),
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: PressableScale(
-                        enabled: !busy,
-                        child: OutlinedButton(
-                          key: const Key('adminAvailabilityButton'),
-                          onPressed: busy ? null : onToggleAvailability,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: context.jhy.emphasis,
-                            backgroundColor: actionColor.withValues(alpha: .14),
-                            side: BorderSide(color: actionColor),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                const SizedBox(height: 7),
+                Text(
+                  '건조기 ID : ${deviceId ?? '미연결'}',
+                  style: TextStyle(
+                    color: context.jhy.muted,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                JhyValueTransition(
+                  scale: false,
+                  child: Text.rich(
+                    TextSpan(
+                      text: '현재 상태 : ',
+                      children: [
+                        TextSpan(
+                          text: stateLabel,
+                          style: TextStyle(color: stateColor),
+                        ),
+                      ],
+                    ),
+                    key: ValueKey(view),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 서버 last_updated_at은 작동 상태(사용 중·대기)가 바뀐 시각이다.
+                      // 이용 불가 설정·해제로는 바뀌지 않으므로 '작동 변경'이라고 쓴다.
+                      Text(
+                        '마지막 작동 변경 : ${status?.lastUpdatedAt == null ? '-' : kstLabel(status!.lastUpdatedAt!)}',
+                      ),
+                      const SizedBox(height: 10),
+                      Text('알림 신청 중인 인원 : ${status?.subscriberCount ?? 0}명'),
+                      if (status?.unavailableReason != null) ...[
+                        const SizedBox(height: 10),
+                        Text('사유 : ${status!.unavailableReason}'),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 28),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: PressableScale(
+                          enabled: !busy,
+                          child: OutlinedButton(
+                            key: const Key('adminAvailabilityButton'),
+                            onPressed: busy ? null : onToggleAvailability,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: context.jhy.emphasis,
+                              backgroundColor: actionColor.withValues(
+                                alpha: .14,
+                              ),
+                              side: BorderSide(color: actionColor),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
-                          ),
-                          child: busy
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : JhyValueTransition(
-                                  child: Text(
-                                    unavailable ? '재사용 가능 설정' : '이용 불가 설정',
-                                    key: ValueKey(unavailable),
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
+                            child: busy
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : JhyValueTransition(
+                                    child: Text(
+                                      unavailable ? '재사용 가능 설정' : '이용 불가 설정',
+                                      key: ValueKey(unavailable),
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
-                                ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: PressableScale(
-                        child: OutlinedButton(
-                          key: const Key('adminMachineLogButton'),
-                          onPressed: onOpenLog,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: context.jhy.emphasis,
-                            side: BorderSide(color: context.jhy.muted),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: PressableScale(
+                          child: OutlinedButton(
+                            key: const Key('adminMachineLogButton'),
+                            onPressed: onOpenLog,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: context.jhy.emphasis,
+                              side: BorderSide(color: context.jhy.muted),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
-                          ),
-                          child: const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '사용 로그 보기 →',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '사용 로그 보기 →',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

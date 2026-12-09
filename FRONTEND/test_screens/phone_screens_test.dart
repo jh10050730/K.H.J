@@ -177,9 +177,14 @@ void main() {
       await tester.tap(find.text('M1'));
       await tester.pumpAndSettle();
       await shot(tester, '8_machine_detail');
-      // 지도 위쪽을 눌러 시트를 닫는다.
-      final map = tester.getRect(find.byKey(const Key('roomPager')));
-      await tester.tapAt(Offset(map.center.dx, map.top + 24));
+      // 시트 바깥(어두운 막)을 눌러 시트를 닫는다.
+      final sheet = tester.getRect(
+        find.ancestor(
+          of: find.byKey(const Key('machineDetailTitle')),
+          matching: find.byType(BackdropFilter),
+        ),
+      );
+      await tester.tapAt(Offset(sheet.center.dx, sheet.top - 12));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('설정'));
       await tester.pumpAndSettle();
