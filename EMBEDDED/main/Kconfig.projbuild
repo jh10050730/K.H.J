@@ -108,6 +108,26 @@ menu "K.H.J Dryer Monitor"
             After this long without current+vibration the device reports
             'not_used'. The server then judges completed/stopped by run time.
 
+    config KHJ_DEMO_BUTTON_GPIO
+        int "Demo button GPIO (-1: off)"
+        range -1 39
+        default 0
+        help
+            For demos. Short press: report 'used' if the dryer is idle, or
+            'not_used' if it is running, regardless of the sensors. Hold 2 s:
+            go back to sensor-only judgement. A manual stop also ends by itself
+            once the sensors read idle. GPIO0 is the BOOT button on most ESP32
+            dev boards (active low, internal pull-up).
+
+    config KHJ_STATUS_LED_GPIO
+        int "Status LED GPIO (-1: off)"
+        range -1 33
+        default 2
+        help
+            On = used, slow blink = paused, fast blink = sensor error,
+            off = not used. GPIO2 is the on-board LED of ESP32 DevKit V1
+            boards; DevKitC boards have no user LED (wire one or set -1).
+
     config KHJ_NTP_SERVER
         string "NTP server"
         default "pool.ntp.org"

@@ -31,6 +31,8 @@ build/
 flasher_args.json # Generated in build directory
 sdkconfig.old
 sdkconfig
+# 시연용 비밀값(Wi-Fi, 장치 키). 예시는 sdkconfig.demo.example
+sdkconfig.demo
 
 # ESP-IDF dependencies
 # For older versions or manual component management

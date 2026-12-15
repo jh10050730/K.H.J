@@ -8,6 +8,7 @@
 
 #include "accel.h"
 #include "current_sensor.h"
+#include "demo_io.h"
 #include "dryer_state.h"
 #include "esp_log.h"
 #include "esp_netif_sntp.h"
@@ -31,6 +32,27 @@ static const char *TAG = "DRYER";
 #define CLOCK_VALID_AFTER 1735689600  // 2025-01-01. 이보다 이르면 아직 시각 동기화 전이다.
 
 static report_queue_t s_queue;
+
+static demo_led_t led_for(dryer_state_t state)
+{
+    switch (state) {
+    case DRYER_USED: return DEMO_LED_ON;
+    case DRYER_PAUSED: return DEMO_LED_SLOW;
+    case DRYER_ERROR: return DEMO_LED_FAST;
+    case DRYER_NOT_USED:
+    default: return DEMO_LED_OFF;
+    }
+}
+
+static const char *manual_name(dryer_manual_t manual)
+{
+    switch (manual) {
+    case DRYER_MANUAL_RUN: return " [버튼: 시작]";
+    case DRYER_MANUAL_STOP: return " [버튼: 정지]";
+    case DRYER_MANUAL_NONE:
+    default: return "";
+    }
+}
 
 static int64_t now_ms(void)
 {
@@ -100,6 +122,7 @@ static void flush_queue(int64_t *last_sent_ms, int64_t loop_started_ms)
             return;  // 네트워크 오류: 보관해 두고 다음 측정에서 다시 보낸다.
         }
         if (status == 200) {
+            ESP_LOGI(TAG, "서버에 보냄: %s (HTTP 200)", dryer_state_name(report->state));
             report_queue_pop(&s_queue);
             *last_sent_ms = loop_started_ms;
         } else if (status == 400 || status == 422) {
@@ -127,6 +150,7 @@ void app_main(void)
         }
     }
 
+    demo_io_init(CONFIG_KHJ_DEMO_BUTTON_GPIO, CONFIG_KHJ_STATUS_LED_GPIO);
     ESP_ERROR_CHECK(current_sensor_init(CONFIG_KHJ_CURRENT_ADC_CHANNEL));
     if (accel_init(CONFIG_KHJ_I2C_SDA_GPIO, CONFIG_KHJ_I2C_SCL_GPIO) != ESP_OK) {
         ESP_LOGE(TAG, "가속도 센서(MPU6050/ADXL345)를 찾지 못했습니다. 배선(SDA %d, SCL %d)을 확인하세요.",
@@ -141,6 +165,9 @@ void app_main(void)
     int last_queued_state = -1;
     uint32_t reported_drops = 0;
     bool clock_logged = false;
+    dryer_manual_t manual = DRYER_MANUAL_NONE;     // 시연 버튼으로 덮어쓴 상태
+    dryer_state_t shown = DRYER_NOT_USED;          // 마지막으로 보고(판정)한 상태
+    demo_button_event_t woke_by = DEMO_BUTTON_NONE;  // 대기 중에 눌린 버튼
 
     while (1) {
         int64_t started = now_ms();
@@ -160,13 +187,33 @@ void app_main(void)
                                    : !current_read ? "전류 센서 ADC 읽기 실패"
                                    : !current_ok ? "전류값이 측정 범위를 벗어남 (배선 확인)" : NULL;
 
-        dryer_state_t state = dryer_tracker_update(&tracker, current_on, vibration_on,
-                                                   sensor_error == NULL, started);
-        ESP_LOGI(TAG, "전류 %.3f A(%s) | 진동 %.1f mg(%s%s) | 상태 %s%s", amps, current_on ? "감지" : "-",
+        dryer_state_t sensor_state = dryer_tracker_update(&tracker, current_on, vibration_on,
+                                                          sensor_error == NULL, started);
+
+        // 시연 버튼: 짧게 누르면 가동 중이면 정지, 멈춰 있으면 시작. 2초 누르면 센서 판정으로 돌아간다.
+        demo_button_event_t event = woke_by != DEMO_BUTTON_NONE ? woke_by : demo_button_take(0);
+        woke_by = DEMO_BUTTON_NONE;
+        while (event != DEMO_BUTTON_NONE) {
+            if (event == DEMO_BUTTON_SHORT) {
+                manual = dryer_manual_press(shown);
+                shown = manual == DRYER_MANUAL_RUN ? DRYER_USED : DRYER_NOT_USED;
+                ESP_LOGI(TAG, "버튼: %s", manual == DRYER_MANUAL_RUN ? "작동 시작" : "작동 정지");
+            } else {
+                manual = DRYER_MANUAL_NONE;
+                shown = sensor_state;
+                ESP_LOGI(TAG, "버튼(길게): 센서 판정으로 돌아갑니다.");
+            }
+            event = demo_button_take(0);
+        }
+        dryer_state_t state = dryer_manual_apply(&manual, sensor_state);
+        shown = state;
+        demo_led_set(led_for(state));
+
+        ESP_LOGI(TAG, "전류 %.3f A(%s) | 진동 %.1f mg(%s%s) | 상태 %s%s%s", amps, current_on ? "감지" : "-",
                  vib.mg, vibration_on ? "감지" : "-", vib.outliers ? ", 튐 값 제외" : "",
-                 dryer_state_name(state),
+                 dryer_state_name(state), manual_name(manual),
                  tracker.pending ? (tracker.fail_count ? " (센서 재시도 중)" : " (확인 중)") : "");
-        if (sensor_error && tracker.pending) {
+        if (sensor_error && tracker.pending && manual == DRYER_MANUAL_NONE) {
             ESP_LOGW(TAG, "%s: 재시도 %u/%u", sensor_error, (unsigned)tracker.fail_count,
                      (unsigned)tracker.fail_limit);
         }
@@ -177,7 +224,8 @@ void app_main(void)
             clock_logged = true;
         }
 
-        if (!tracker.pending) {
+        // 센서가 바뀌는 중(확인 시간)이면 보고를 미룬다. 버튼으로 정한 상태는 바로 보고한다.
+        if (!tracker.pending || manual != DRYER_MANUAL_NONE) {
             dryer_report_t report = {
                 .state = state,
                 .current_on = current_on,
@@ -206,9 +254,10 @@ void app_main(void)
             flush_queue(&last_sent_ms, started);
         }
 
+        // 다음 측정까지 기다리되, 버튼을 누르면 바로 다음 측정으로 넘어간다.
         int64_t elapsed = now_ms() - started;
         if (elapsed < LOOP_PERIOD_MS) {
-            vTaskDelay(pdMS_TO_TICKS(LOOP_PERIOD_MS - elapsed));
+            woke_by = demo_button_take((uint32_t)(LOOP_PERIOD_MS - elapsed));
         }
     }
 }

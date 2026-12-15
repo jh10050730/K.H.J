@@ -1,0 +1,14 @@
+# 시연용 ESP32 설정 예시. 이 파일을 sdkconfig.demo로 복사해 값을 채운다(sdkconfig.demo는 Git에 올라가지 않는다).
+#   copy sdkconfig.demo.example sdkconfig.demo        (macOS/Linux: cp)
+#   del sdkconfig                                      (예전 설정이 있으면 지워야 아래 값이 들어간다)
+#   idf.py -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.demo" build
+CONFIG_KHJ_WIFI_SSID="와이파이 이름"
+CONFIG_KHJ_WIFI_PASSWORD="와이파이 비밀번호"
+CONFIG_KHJ_SERVER_URL="https://khj.dsmhs.kr"
+# 제1세탁실 M1(왼쪽 벽 1층, 계단 쪽 첫 번째)
+CONFIG_KHJ_DEVICE_ID="r1-left-1f-01"
+# 서버에서 manage.py rotate-key r1-left-1f-01 로 받은 키
+CONFIG_KHJ_DEVICE_KEY=""
+# 시연 버튼(BOOT)과 상태 LED. 끄려면 -1
+CONFIG_KHJ_DEMO_BUTTON_GPIO=0
+CONFIG_KHJ_STATUS_LED_GPIO=2

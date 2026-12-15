@@ -362,6 +362,31 @@ static void print_examples(void)
     }
 }
 
+static void test_manual_button_overrides_sensors(void)
+{
+    // 멈춰 있을 때 누르면 시작, 가동 중일 때 누르면 정지.
+    CHECK(dryer_manual_press(DRYER_NOT_USED) == DRYER_MANUAL_RUN);
+    CHECK(dryer_manual_press(DRYER_ERROR) == DRYER_MANUAL_RUN);
+    CHECK(dryer_manual_press(DRYER_USED) == DRYER_MANUAL_STOP);
+    CHECK(dryer_manual_press(DRYER_PAUSED) == DRYER_MANUAL_STOP);
+
+    // 시작: 센서가 없거나(오류) 조용해도 used로 보고한다.
+    dryer_manual_t m = DRYER_MANUAL_RUN;
+    CHECK(dryer_manual_apply(&m, DRYER_ERROR) == DRYER_USED);
+    CHECK(dryer_manual_apply(&m, DRYER_NOT_USED) == DRYER_USED);
+    CHECK(m == DRYER_MANUAL_RUN);
+
+    // 정지: 센서가 아직 가동 중이면 정지를 유지하고, 센서도 멈추면 자동 판정으로 돌아간다.
+    m = DRYER_MANUAL_STOP;
+    CHECK(dryer_manual_apply(&m, DRYER_USED) == DRYER_NOT_USED);
+    CHECK(dryer_manual_apply(&m, DRYER_PAUSED) == DRYER_NOT_USED);
+    CHECK(dryer_manual_apply(&m, DRYER_ERROR) == DRYER_NOT_USED);
+    CHECK(m == DRYER_MANUAL_STOP);
+    CHECK(dryer_manual_apply(&m, DRYER_NOT_USED) == DRYER_NOT_USED);
+    CHECK(m == DRYER_MANUAL_NONE);
+    CHECK(dryer_manual_apply(&m, DRYER_USED) == DRYER_USED);  // 이제 센서대로
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "json") == 0) {
@@ -386,6 +411,7 @@ int main(int argc, char **argv)
     test_queue_keeps_order_until_sent();
     test_queue_drops_oldest_when_full();
     test_queue_latest_only_without_clock();
+    test_manual_button_overrides_sensors();
     if (failures) {
         printf("%d check(s) failed\n", failures);
         return 1;
