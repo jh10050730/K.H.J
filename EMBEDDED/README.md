@@ -91,6 +91,15 @@ Wi-Fi와 TLS를 넣으면 펌웨어가 약 1MB라서, `sdkconfig.defaults`에서
 2. **설정과 업로드**
    ```bash
    copy sdkconfig.demo.example sdkconfig.demo     # Wi-Fi, 장치 키를 채운다 (Git에 안 올라감)
+   python demo_flash.py                            # Docker로 빌드 → ESP32에 업로드 → 로그 (Ctrl+C로 끝)
+   ```
+   `demo_flash.py`는 빌드를 Docker(`espressif/idf:v5.2.5`) 안에서 하므로 ESP-IDF를 설치하지 않아도 되고,
+   Windows에서 컴파일러가 막혀 있어도(Smart App Control) 됩니다. 필요한 것은 Docker Desktop과
+   `python -m pip install --user esptool`뿐입니다. 포트는 자동으로 찾고, 여러 개면 `--port COM5`로 고릅니다.
+   `build`, `flash`, `monitor`로 단계만 따로 실행할 수도 있습니다.
+
+   ESP-IDF가 동작하는 환경이라면 직접 빌드해도 됩니다.
+   ```bash
    del sdkconfig                                   # 예전 설정이 있으면 지운다
    idf.py -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.demo" build
    idf.py -p COM3 flash monitor

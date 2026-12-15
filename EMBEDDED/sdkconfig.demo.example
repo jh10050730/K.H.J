@@ -2,6 +2,7 @@
 #   copy sdkconfig.demo.example sdkconfig.demo        (macOS/Linux: cp)
 #   del sdkconfig                                      (예전 설정이 있으면 지워야 아래 값이 들어간다)
 #   idf.py -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.demo" build
+#   또는 Docker로 한 번에: python demo_flash.py   (빌드 → 업로드 → 로그)
 CONFIG_KHJ_WIFI_SSID="와이파이 이름"
 CONFIG_KHJ_WIFI_PASSWORD="와이파이 비밀번호"
 # 예비 와이파이(선택). 첫 번째에 3번 연속 실패하면 이쪽으로 바꿔 가며 시도한다. 안 쓰면 비워 둔다.
