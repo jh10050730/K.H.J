@@ -38,6 +38,7 @@ idf.py menuconfig    # → "K.H.J Dryer Monitor"
 | 항목 | 설명 |
 |---|---|
 | Wi-Fi SSID / password | 연결할 Wi-Fi |
+| Backup Wi-Fi SSID / password | 예비 Wi-Fi(선택). 한쪽에 3번 연속 실패하면 다른 쪽으로 바꿔 가며 시도 (예: 시연장 Wi-Fi + 휴대폰 핫스팟) |
 | Backend base URL | 기본값 `https://khj.dsmhs.kr`(학교 xquare 서버). 로컬 시험은 `http://192.168.0.10:8000`처럼. 끝에 `/` 없이 |
 | Device ID | 백엔드에 등록한 장치 ID (`scripts/manage.py add-device`) |
 | Device key | 백엔드가 발급한 키 (`POST /api/v1/admin/devices/<id>/key` 또는 `manage.py rotate-key`) |

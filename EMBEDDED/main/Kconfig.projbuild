@@ -12,6 +12,20 @@ menu "K.H.J Dryer Monitor"
         help
             Leave empty for an open network.
 
+    config KHJ_WIFI_SSID2
+        string "Backup Wi-Fi SSID (optional)"
+        default ""
+        help
+            Second network to try, e.g. a phone hotspot. After 3 failed
+            attempts on one network the ESP32 switches to the other and keeps
+            alternating until one connects. Leave empty to use only the first.
+
+    config KHJ_WIFI_PASSWORD2
+        string "Backup Wi-Fi password"
+        default ""
+        help
+            Leave empty for an open network.
+
     config KHJ_SERVER_URL
         string "Backend base URL"
         default "https://khj.dsmhs.kr"

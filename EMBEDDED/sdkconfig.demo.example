@@ -4,6 +4,9 @@
 #   idf.py -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.demo" build
 CONFIG_KHJ_WIFI_SSID="와이파이 이름"
 CONFIG_KHJ_WIFI_PASSWORD="와이파이 비밀번호"
+# 예비 와이파이(선택). 첫 번째에 3번 연속 실패하면 이쪽으로 바꿔 가며 시도한다. 안 쓰면 비워 둔다.
+CONFIG_KHJ_WIFI_SSID2=""
+CONFIG_KHJ_WIFI_PASSWORD2=""
 CONFIG_KHJ_SERVER_URL="https://khj.dsmhs.kr"
 # 제1세탁실 M1(왼쪽 벽 1층, 계단 쪽 첫 번째)
 CONFIG_KHJ_DEVICE_ID="r1-left-1f-01"
