@@ -42,9 +42,9 @@ idf.py menuconfig    # → "K.H.J Dryer Monitor"
 | Backend base URL | 기본값 `https://khj.dsmhs.kr`(학교 xquare 서버). 로컬 시험은 `http://192.168.0.10:8000`처럼. 끝에 `/` 없이 |
 | Device ID | 백엔드에 등록한 장치 ID (`scripts/manage.py add-device`) |
 | Device key | 백엔드가 발급한 키 (`POST /api/v1/admin/devices/<id>/key` 또는 `manage.py rotate-key`) |
-| 전류·진동 임계값 | 실제 건조기에서 로그를 보고 보정 (기본 500 mA, 30 mg) |
+| 전류·진동 임계값 | 실제 건조기에서 로그를 보고 보정 (기본 2000 mA, 30 mg — 대기 잡음 약 0.5 A, 건조기 가동 4~10 A) |
 | 시작/일시정지/종료 확인 시간 | 기본 10초 / 10초 / 60초 |
-| Sensor read failures before error | 센서 읽기가 이 횟수만큼 연속 실패하면 `error` (기본 3회, 2초 간격 재시도) |
+| Sensor read failures before error | 센서 읽기가 이 횟수만큼 연속 실패하면 `error` (기본 3회, 1초 간격 재시도) |
 | NTP server | 측정 시각용 시간 서버 (기본 `pool.ntp.org`) |
 | Heartbeat interval | 상태가 그대로여도 이 간격으로 보고 (기본 10초, 서버 오프라인 판정 120초보다 짧게) |
 | Demo button GPIO | 시연 버튼 (기본 GPIO0 = 보드의 BOOT 버튼, `-1`이면 끔). 아래 "시연" 참고 |
@@ -65,7 +65,7 @@ Wi-Fi와 TLS를 넣으면 펌웨어가 약 1MB라서, `sdkconfig.defaults`에서
 
 ## 판정 방식
 
-2초마다 진동 1초(100회)와 전류 0.2초(1000회)를 측정합니다.
+1초마다 진동 0.5초(50회)와 전류 0.2초(1000회)를 측정합니다.
 
 - **used:** 전류와 진동이 함께 감지된 상태가 시작 확인 시간(10초) 동안 이어지면
 - **paused:** 가동 중 감지가 일시정지 유예 시간(10초) 넘게 끊기면

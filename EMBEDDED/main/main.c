@@ -23,9 +23,9 @@
 
 static const char *TAG = "DRYER";
 
-#define VIBRATION_SAMPLES 100   // 10 ms 간격 → 약 1초
+#define VIBRATION_SAMPLES 50    // 10 ms 간격 → 약 0.5초
 #define VIBRATION_PERIOD_MS 10
-#define LOOP_PERIOD_MS 2000     // 측정 한 번(진동 1초 + 전류 0.2초) 주기
+#define LOOP_PERIOD_MS 1000     // 측정 한 번(진동 0.5초 + 전류 0.2초) 주기
 #define MAX_SENDS_PER_LOOP 8    // 밀린 보고를 한 번에 보내는 최대 개수
 // SCT-013-030(30A/1V)을 3.3V ADC로 읽으면 약 35A가 측정 한계다. 그보다 크면 배선 이상으로 본다.
 #define CURRENT_MAX_A 35.0

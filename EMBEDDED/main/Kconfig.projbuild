@@ -91,9 +91,11 @@ menu "K.H.J Dryer Monitor"
     config KHJ_CURRENT_THRESHOLD_MA
         int "Current detection threshold (mA RMS)"
         range 0 30000
-        default 500
+        default 2000
         help
             Current at or above this value counts as "current detected".
+            Idle noise of the SCT-013-030 + bias circuit is about 0.4-0.5 A and the
+            dryer draws about 4 A at start and 10 A while running, so 2 A sits between them.
             Calibrate on the real dryer.
 
     config KHJ_VIBRATION_THRESHOLD_MG
