@@ -42,6 +42,7 @@ idf.py menuconfig    # → "K.H.J Dryer Monitor"
 | Backend base URL | 기본값 `https://khj.dsmhs.kr`(학교 xquare 서버). 로컬 시험은 `http://192.168.0.10:8000`처럼. 끝에 `/` 없이 |
 | Device ID | 백엔드에 등록한 장치 ID (`scripts/manage.py add-device`) |
 | Device key | 백엔드가 발급한 키 (`POST /api/v1/admin/devices/<id>/key` 또는 `manage.py rotate-key`) |
+| 전류 센서 사용 | 끄면(`CONFIG_KHJ_CURRENT_SENSOR_ENABLED=n`) 전류는 읽지 않고 진동만으로 판정합니다. 전류 센서 배선이 불안정할 때 시연용 |
 | 전류·진동 임계값 | 실제 건조기에서 로그를 보고 보정 (기본 2000 mA, 30 mg — 대기 잡음 약 0.5 A, 건조기 가동 4~10 A) |
 | 시작/일시정지/종료 확인 시간 | 기본 10초 / 10초 / 60초 |
 | Sensor read failures before error | 센서 읽기가 이 횟수만큼 연속 실패하면 `error` (기본 3회, 1초 간격 재시도) |
@@ -66,6 +67,8 @@ Wi-Fi와 TLS를 넣으면 펌웨어가 약 1MB라서, `sdkconfig.defaults`에서
 ## 판정 방식
 
 1초마다 진동 0.5초(50회)와 전류 0.2초(1000회)를 측정합니다.
+
+전류 센서를 끄면 아래의 "전류와 진동"은 "진동"만 뜻합니다.
 
 - **used:** 전류와 진동이 함께 감지된 상태가 시작 확인 시간(10초) 동안 이어지면
 - **paused:** 가동 중 감지가 일시정지 유예 시간(10초) 넘게 끊기면

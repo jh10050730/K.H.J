@@ -29,6 +29,12 @@ static const char *TAG = "DRYER";
 #define MAX_SENDS_PER_LOOP 8    // 밀린 보고를 한 번에 보내는 최대 개수
 // SCT-013-030(30A/1V)을 3.3V ADC로 읽으면 약 35A가 측정 한계다. 그보다 크면 배선 이상으로 본다.
 #define CURRENT_MAX_A 35.0
+
+#ifdef CONFIG_KHJ_CURRENT_SENSOR_ENABLED
+#define CURRENT_SENSOR_ENABLED true
+#else
+#define CURRENT_SENSOR_ENABLED false  // 진동만으로 판정 (전류 센서 배선이 불안정할 때 시연용)
+#endif
 #define CLOCK_VALID_AFTER 1735689600  // 2025-01-01. 이보다 이르면 아직 시각 동기화 전이다.
 
 static report_queue_t s_queue;
@@ -151,7 +157,11 @@ void app_main(void)
     }
 
     demo_io_init(CONFIG_KHJ_DEMO_BUTTON_GPIO, CONFIG_KHJ_STATUS_LED_GPIO);
-    ESP_ERROR_CHECK(current_sensor_init(CONFIG_KHJ_CURRENT_ADC_CHANNEL));
+    if (CURRENT_SENSOR_ENABLED) {
+        ESP_ERROR_CHECK(current_sensor_init(CONFIG_KHJ_CURRENT_ADC_CHANNEL));
+    } else {
+        ESP_LOGW(TAG, "전류 센서를 쓰지 않습니다: 진동만으로 사용 여부를 판정합니다.");
+    }
     if (accel_init(CONFIG_KHJ_I2C_SDA_GPIO, CONFIG_KHJ_I2C_SCL_GPIO) != ESP_OK) {
         ESP_LOGE(TAG, "가속도 센서(MPU6050/ADXL345)를 찾지 못했습니다. 배선(SDA %d, SCL %d)을 확인하세요.",
                  CONFIG_KHJ_I2C_SDA_GPIO, CONFIG_KHJ_I2C_SCL_GPIO);
@@ -177,12 +187,16 @@ void app_main(void)
             // 센서가 빠졌거나 처음에 못 찾았으면 다음 측정 전에 다시 초기화해 본다.
             accel_init(CONFIG_KHJ_I2C_SDA_GPIO, CONFIG_KHJ_I2C_SCL_GPIO);
         }
-        double amps = 0.0;
-        bool current_read = current_sensor_read_amps(&amps) == ESP_OK;
-        bool current_ok = current_read && dryer_current_valid(amps, CURRENT_MAX_A);
-
-        bool current_on = current_ok && amps * 1000.0 >= CONFIG_KHJ_CURRENT_THRESHOLD_MA;
         bool vibration_on = vib.ok && vib.mg >= CONFIG_KHJ_VIBRATION_THRESHOLD_MG;
+        double amps = 0.0;
+        bool current_read = true;
+        bool current_ok = true;
+        bool current_on = vibration_on;  // 전류 센서를 쓰지 않으면 진동만으로 판정한다
+        if (CURRENT_SENSOR_ENABLED) {
+            current_read = current_sensor_read_amps(&amps) == ESP_OK;
+            current_ok = current_read && dryer_current_valid(amps, CURRENT_MAX_A);
+            current_on = current_ok && amps * 1000.0 >= CONFIG_KHJ_CURRENT_THRESHOLD_MA;
+        }
         const char *sensor_error = !vib.ok ? "가속도 센서(MPU6050/ADXL345) 응답 없음"
                                    : !current_read ? "전류 센서 ADC 읽기 실패"
                                    : !current_ok ? "전류값이 측정 범위를 벗어남 (배선 확인)" : NULL;
@@ -209,7 +223,13 @@ void app_main(void)
         shown = state;
         demo_led_set(led_for(state));
 
-        ESP_LOGI(TAG, "전류 %.3f A(%s) | 진동 %.1f mg(%s%s) | 상태 %s%s%s", amps, current_on ? "감지" : "-",
+        char current_text[32];
+        if (CURRENT_SENSOR_ENABLED) {
+            snprintf(current_text, sizeof(current_text), "%.3f A(%s)", amps, current_on ? "감지" : "-");
+        } else {
+            snprintf(current_text, sizeof(current_text), "꺼짐");
+        }
+        ESP_LOGI(TAG, "전류 %s | 진동 %.1f mg(%s%s) | 상태 %s%s%s", current_text,
                  vib.mg, vibration_on ? "감지" : "-", vib.outliers ? ", 튐 값 제외" : "",
                  dryer_state_name(state), manual_name(manual),
                  tracker.pending ? (tracker.fail_count ? " (센서 재시도 중)" : " (확인 중)") : "");

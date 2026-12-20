@@ -49,6 +49,14 @@ menu "K.H.J Dryer Monitor"
             Key issued by the backend for this device
             (POST /api/v1/admin/devices/<id>/key or scripts/manage.py rotate-key).
 
+    config KHJ_CURRENT_SENSOR_ENABLED
+        bool "Use the current sensor (SCT-013-030)"
+        default y
+        help
+            When disabled, the current sensor is not read and the dryer is judged by
+            vibration alone (vibration counts as current too). Use this for a demo while
+            the current sensor wiring is unreliable.
+
     config KHJ_CURRENT_ADC_CHANNEL
         int "Current sensor ADC1 channel"
         range 0 7

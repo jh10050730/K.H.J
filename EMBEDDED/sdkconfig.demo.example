@@ -16,3 +16,5 @@ CONFIG_KHJ_DEVICE_KEY=""
 # 시연 버튼(BOOT)과 상태 LED. 끄려면 -1
 CONFIG_KHJ_DEMO_BUTTON_GPIO=0
 CONFIG_KHJ_STATUS_LED_GPIO=2
+# 전류 센서 사용 여부. n이면 진동만으로 판정 (전류 센서 배선이 불안정할 때 시연용)
+CONFIG_KHJ_CURRENT_SENSOR_ENABLED=y
