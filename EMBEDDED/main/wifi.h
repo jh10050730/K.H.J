@@ -6,6 +6,8 @@
 
 #include "esp_err.h"
 
-// ssid2가 NULL이거나 빈 문자열이면 첫 번째 네트워크만 쓴다.
-esp_err_t wifi_start(const char *ssid, const char *password, const char *ssid2, const char *password2);
+#define WIFI_MAX_NETWORKS 4
+
+// ssids[i]가 NULL이거나 빈 문자열인 칸은 건너뛴다. 쓸 네트워크가 하나도 없으면 ESP_ERR_INVALID_ARG.
+esp_err_t wifi_start(const char *const ssids[], const char *const passwords[], int count);
 bool wifi_is_connected(void);

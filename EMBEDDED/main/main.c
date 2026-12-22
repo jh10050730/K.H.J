@@ -148,7 +148,11 @@ void app_main(void)
     if (!network_ready) {
         ESP_LOGE(TAG, "menuconfig에서 Wi-Fi SSID와 Device key를 설정해야 서버로 보냅니다. 지금은 측정만 합니다.");
     } else {
-        wifi_start(CONFIG_KHJ_WIFI_SSID, CONFIG_KHJ_WIFI_PASSWORD, CONFIG_KHJ_WIFI_SSID2, CONFIG_KHJ_WIFI_PASSWORD2);
+        static const char *const ssids[] = {CONFIG_KHJ_WIFI_SSID, CONFIG_KHJ_WIFI_SSID2, CONFIG_KHJ_WIFI_SSID3,
+                                            CONFIG_KHJ_WIFI_SSID4};
+        static const char *const passwords[] = {CONFIG_KHJ_WIFI_PASSWORD, CONFIG_KHJ_WIFI_PASSWORD2,
+                                                CONFIG_KHJ_WIFI_PASSWORD3, CONFIG_KHJ_WIFI_PASSWORD4};
+        wifi_start(ssids, passwords, 4);
         // 측정 시각(measured_at)을 붙이기 위한 시각 동기화. 실패해도 보고는 계속한다(서버 수신 시각 사용).
         esp_sntp_config_t sntp_config = ESP_NETIF_SNTP_DEFAULT_CONFIG(CONFIG_KHJ_NTP_SERVER);
         if (esp_netif_sntp_init(&sntp_config) != ESP_OK) {

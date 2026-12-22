@@ -17,11 +17,35 @@ menu "K.H.J Dryer Monitor"
         default ""
         help
             Second network to try, e.g. a phone hotspot. After 3 failed
-            attempts on one network the ESP32 switches to the other and keeps
-            alternating until one connects. Leave empty to use only the first.
+            attempts on one network the ESP32 switches to the next one and keeps
+            cycling through all set networks until one connects. Leave empty to skip.
 
     config KHJ_WIFI_PASSWORD2
         string "Backup Wi-Fi password"
+        default ""
+        help
+            Leave empty for an open network.
+
+    config KHJ_WIFI_SSID3
+        string "Backup Wi-Fi SSID 3 (optional)"
+        default ""
+        help
+            Another network in the rotation. Leave empty to skip.
+
+    config KHJ_WIFI_PASSWORD3
+        string "Backup Wi-Fi password 3"
+        default ""
+        help
+            Leave empty for an open network.
+
+    config KHJ_WIFI_SSID4
+        string "Backup Wi-Fi SSID 4 (optional)"
+        default ""
+        help
+            Another network in the rotation. Leave empty to skip.
+
+    config KHJ_WIFI_PASSWORD4
+        string "Backup Wi-Fi password 4"
         default ""
         help
             Leave empty for an open network.

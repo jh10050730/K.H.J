@@ -21,7 +21,7 @@ typedef struct {
 } network_t;
 
 static EventGroupHandle_t s_events;
-static network_t s_networks[2];
+static network_t s_networks[WIFI_MAX_NETWORKS];
 static int s_count;
 static int s_current;
 static int s_fails;
@@ -61,13 +61,17 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     }
 }
 
-esp_err_t wifi_start(const char *ssid, const char *password, const char *ssid2, const char *password2)
+esp_err_t wifi_start(const char *const ssids[], const char *const passwords[], int count)
 {
-    s_networks[0] = (network_t){ssid, password ? password : ""};
-    s_count = 1;
-    if (ssid2 && ssid2[0]) {
-        s_networks[1] = (network_t){ssid2, password2 ? password2 : ""};
-        s_count = 2;
+    // 이름이 빈 칸은 건너뛰고, 적힌 순서대로 번갈아 시도한다.
+    s_count = 0;
+    for (int i = 0; i < count && s_count < WIFI_MAX_NETWORKS; i++) {
+        if (ssids[i] && ssids[i][0]) {
+            s_networks[s_count++] = (network_t){ssids[i], passwords[i] ? passwords[i] : ""};
+        }
+    }
+    if (s_count == 0) {
+        return ESP_ERR_INVALID_ARG;
     }
     s_current = 0;
     s_fails = 0;
@@ -87,8 +91,8 @@ esp_err_t wifi_start(const char *ssid, const char *password, const char *ssid2, 
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     apply_network(0);
     ESP_ERROR_CHECK(esp_wifi_start());
-    if (s_count > 1) {
-        ESP_LOGI(TAG, "예비 네트워크 '%s'도 번갈아 시도합니다", s_networks[1].ssid);
+    for (int i = 1; i < s_count; i++) {
+        ESP_LOGI(TAG, "예비 네트워크 %d: '%s'도 번갈아 시도합니다", i + 1, s_networks[i].ssid);
     }
     return ESP_OK;
 }

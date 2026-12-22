@@ -5,9 +5,13 @@
 #   또는 Docker로 한 번에: python demo_flash.py   (빌드 → 업로드 → 로그)
 CONFIG_KHJ_WIFI_SSID="와이파이 이름"
 CONFIG_KHJ_WIFI_PASSWORD="와이파이 비밀번호"
-# 예비 와이파이(선택). 첫 번째에 3번 연속 실패하면 이쪽으로 바꿔 가며 시도한다. 안 쓰면 비워 둔다.
+# 예비 와이파이 2~4(선택). 한 곳에 3번 연속 실패하면 다음 것으로 돌아가며 시도한다. 안 쓰면 비워 둔다.
 CONFIG_KHJ_WIFI_SSID2=""
 CONFIG_KHJ_WIFI_PASSWORD2=""
+CONFIG_KHJ_WIFI_SSID3=""
+CONFIG_KHJ_WIFI_PASSWORD3=""
+CONFIG_KHJ_WIFI_SSID4=""
+CONFIG_KHJ_WIFI_PASSWORD4=""
 CONFIG_KHJ_SERVER_URL="https://khj-backend.onrender.com"
 # 제1세탁실 M1(왼쪽 벽 1층, 계단 쪽 첫 번째)
 CONFIG_KHJ_DEVICE_ID="r1-left-1f-01"
