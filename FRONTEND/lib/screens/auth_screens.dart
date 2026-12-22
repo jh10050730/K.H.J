@@ -407,7 +407,6 @@ class _SignupScreenState extends State<SignupScreen> {
         return null;
       default:
         if (!isValidEmail(_email.text.trim())) return '이메일 형식이 올바르지 않아요.';
-        if (!isSchoolEmail(_email.text)) return kSchoolEmailMessage;
         if (!_countdown.running) {
           return _countdown.expired
               ? _CodeCountdown.expiredMessage
@@ -433,10 +432,6 @@ class _SignupScreenState extends State<SignupScreen> {
     if (_busy) return;
     if (!isValidEmail(_email.text.trim())) {
       setState(() => _error = '이메일 형식이 올바르지 않아요.');
-      return;
-    }
-    if (!isSchoolEmail(_email.text)) {
-      setState(() => _error = kSchoolEmailMessage);
       return;
     }
     setState(() {
@@ -1488,13 +1483,8 @@ class _PasswordChangeScreenState extends State<PasswordChangeScreen> {
 bool isValidEmail(String email) =>
     RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
 
-/// 가입할 수 있는 학교 이메일 도메인. 서버(ALLOWED_EMAIL_DOMAINS)가 실제로 막는다.
-const kSchoolEmailDomain = 'dsm.hs.kr';
-const kSchoolEmailMessage = '학교 이메일(@$kSchoolEmailDomain)만 사용할 수 있어요.';
-
-bool isSchoolEmail(String email) =>
-    isValidEmail(email) &&
-    email.trim().toLowerCase().endsWith('@$kSchoolEmailDomain');
+// 학교 이메일(@dsm.hs.kr) 제한은 서버(ALLOWED_EMAIL_DOMAINS)가 판단한다.
+// 관리자(ADMIN_EMAILS)는 개인 이메일도 쓸 수 있어서 앱에서는 미리 막지 않는다.
 
 class _FixedAuthFlow extends StatelessWidget {
   const _FixedAuthFlow({

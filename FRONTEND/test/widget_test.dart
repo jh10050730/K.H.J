@@ -821,16 +821,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('signupNext')));
     await tester.pumpAndSettle();
-    // 학교 이메일이 아니면 서버에 요청하지 않고 바로 안내한다.
+    // 학교 이메일인지는 서버가 판단한다(관리자는 개인 이메일 허용). 거절 문구를 그대로 보여 준다.
     await tester.enterText(find.byKey(const Key('signupEmail')), 'a@gmail.com');
     await tester.pump();
     await tester.tap(find.byKey(const Key('sendSignupCode')));
     await tester.pumpAndSettle();
     expect(
-      find.text(keepWords('학교 이메일(@dsm.hs.kr)만 사용할 수 있어요.')),
+      find.text(keepWords('학교 이메일(@dsm.hs.kr)로만 이용할 수 있습니다.')),
       findsOneWidget,
     );
-    expect(app.auth.calls, isNot(contains('sendSignupCode:a@gmail.com')));
+    expect(app.auth.calls, contains('sendSignupCode:a@gmail.com'));
 
     await tester.enterText(find.byKey(const Key('signupEmail')), 'a@dsm.hs.kr');
     await tester.pump();

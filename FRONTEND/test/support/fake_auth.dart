@@ -31,6 +31,8 @@ class FakeAuthRepository implements AuthRepository {
   ApiException? meError;
   ApiException? logoutError;
   ApiException? signupError;
+  /// 학교 이메일이 아니어도 가입 인증번호를 받을 수 있는 관리자 이메일(서버의 ADMIN_EMAILS).
+  Set<String> adminEmails = {};
   final List<String> calls = [];
 
   /// 로그인에 성공하면 true. [meError]는 로그인 전(쿠키 없음)에만 적용된다.
@@ -135,6 +137,13 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> sendSignupCode(String email) async {
     calls.add('sendSignupCode:$email');
+    // 서버처럼: 학교 이메일이 아니면 관리자(ADMIN_EMAILS)만 받아 준다.
+    if (!email.endsWith('@dsm.hs.kr') && !adminEmails.contains(email)) {
+      throw const ApiException(
+        '학교 이메일(@dsm.hs.kr)로만 이용할 수 있습니다.',
+        status: 403,
+      );
+    }
     final error = signupError;
     if (error != null) throw error;
   }
