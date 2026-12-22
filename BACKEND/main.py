@@ -32,7 +32,10 @@ async def lifespan(_app):
     # 배포 때 운영 DB에 빠진 칸(예: users.gender)을 더한다. database/auto_migrate.py 참고.
     from database.auto_migrate import run_on_startup
     from database.connection import engine
+    from services import startup_seed
     run_on_startup(engine)
+    # SEED_LAYOUT/DEVICE_KEYS가 있으면 건조기 배치와 ESP32 키를 넣는다(셸 없는 Render용).
+    startup_seed.run_on_startup(engine)
     yield
 
 #--------------------------------

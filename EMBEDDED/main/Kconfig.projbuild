@@ -28,10 +28,10 @@ menu "K.H.J Dryer Monitor"
 
     config KHJ_SERVER_URL
         string "Backend base URL"
-        default "https://khj.dsmhs.kr"
+        default "https://khj-backend.onrender.com"
         help
             Backend address without a trailing slash. The team server is
-            https://khj.dsmhs.kr (school xquare server). For a local test
+            https://khj-backend.onrender.com (Render). For a local test
             backend use e.g. http://192.168.0.10:8000.
             The device sends PATCH <URL>/api/v1/state/<device ID>.
 

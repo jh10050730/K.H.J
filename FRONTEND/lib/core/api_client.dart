@@ -4,15 +4,15 @@ import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 
-/// 서버 주소(학교 xquare 서버). 로컬 백엔드로 시험할 때는
+/// 서버 주소(Render). 로컬 백엔드로 시험할 때는
 /// `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000`(에뮬레이터 → PC)처럼 바꾼다.
 const kBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'https://khj.dsmhs.kr',
+  defaultValue: 'https://khj-backend.onrender.com',
 );
 
-/// 학교 서버는 잠들지 않으므로 오래 기다리지 않는다(느린 학교·기숙사 망을 고려해 20초).
-const kRequestTimeout = Duration(seconds: 20);
+/// Render 무료 서버는 15분 동안 요청이 없으면 잠들고, 깨는 데 30~60초 걸린다.
+const kRequestTimeout = Duration(seconds: 70);
 
 class ApiException implements Exception {
   const ApiException(this.message, {this.status, this.network = false});
