@@ -139,7 +139,11 @@ Divider accountDivider(BuildContext context) => Divider(
 );
 
 class AccountHeading extends StatelessWidget {
-  const AccountHeading({required this.title, required this.description});
+  const AccountHeading({
+    super.key,
+    required this.title,
+    required this.description,
+  });
 
   final String title;
   final String description;
@@ -171,7 +175,7 @@ class AccountHeading extends StatelessWidget {
 }
 
 class AccountCard extends StatelessWidget {
-  const AccountCard({required this.child});
+  const AccountCard({super.key, required this.child});
 
   final Widget child;
 
@@ -310,7 +314,7 @@ class _Stat extends StatelessWidget {
 }
 
 class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.label);
+  const SectionLabel(this.label, {super.key});
 
   final String label;
 
@@ -648,6 +652,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 class SettingChip extends StatelessWidget {
   const SettingChip({
+    super.key,
     required this.tapKey,
     required this.label,
     this.semanticsLabel,
