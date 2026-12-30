@@ -38,6 +38,19 @@ dryer_state_t dryer_tracker_update(dryer_tracker_t *t, bool current_on, bool vib
 
 const char *dryer_state_name(dryer_state_t state);
 
+// 시연용 버튼(수동 조작). 센서 판정 위에 덮어쓴다.
+typedef enum {
+    DRYER_MANUAL_NONE = 0,  // 센서로 판정
+    DRYER_MANUAL_RUN,       // 버튼으로 시작: 다시 누를 때까지 used (센서가 없어도)
+    DRYER_MANUAL_STOP,      // 버튼으로 정지: 센서도 not_used가 되면 센서 판정으로 돌아간다
+} dryer_manual_t;
+
+// 버튼을 짧게 눌렀을 때의 다음 수동 모드: 지금 보고 중인 상태가 가동(used/paused)이면 STOP, 아니면 RUN.
+dryer_manual_t dryer_manual_press(dryer_state_t shown);
+
+// 수동 모드를 반영한 보고 상태. STOP이 풀리면 *manual을 NONE으로 바꾼다.
+dryer_state_t dryer_manual_apply(dryer_manual_t *manual, dryer_state_t sensor_state);
+
 // 진동 세기: 가속도 크기(√(x²+y²+z²))의 표준편차(mg).
 // 순간적으로 튄 값(중앙값에서 크게 벗어난 샘플, Hampel 방식)은 빼고 계산하며,
 // 뺀 개수를 *outliers에 돌려준다(NULL 가능). 최대 DRYER_MAX_VIBRATION_SAMPLES개까지 사용한다.

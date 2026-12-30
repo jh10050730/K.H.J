@@ -12,12 +12,50 @@ menu "K.H.J Dryer Monitor"
         help
             Leave empty for an open network.
 
+    config KHJ_WIFI_SSID2
+        string "Backup Wi-Fi SSID (optional)"
+        default ""
+        help
+            Second network to try, e.g. a phone hotspot. After 3 failed
+            attempts on one network the ESP32 switches to the next one and keeps
+            cycling through all set networks until one connects. Leave empty to skip.
+
+    config KHJ_WIFI_PASSWORD2
+        string "Backup Wi-Fi password"
+        default ""
+        help
+            Leave empty for an open network.
+
+    config KHJ_WIFI_SSID3
+        string "Backup Wi-Fi SSID 3 (optional)"
+        default ""
+        help
+            Another network in the rotation. Leave empty to skip.
+
+    config KHJ_WIFI_PASSWORD3
+        string "Backup Wi-Fi password 3"
+        default ""
+        help
+            Leave empty for an open network.
+
+    config KHJ_WIFI_SSID4
+        string "Backup Wi-Fi SSID 4 (optional)"
+        default ""
+        help
+            Another network in the rotation. Leave empty to skip.
+
+    config KHJ_WIFI_PASSWORD4
+        string "Backup Wi-Fi password 4"
+        default ""
+        help
+            Leave empty for an open network.
+
     config KHJ_SERVER_URL
         string "Backend base URL"
-        default "https://khj.dsmhs.kr"
+        default "https://khj-backend.onrender.com"
         help
             Backend address without a trailing slash. The team server is
-            https://khj.dsmhs.kr (school xquare server). For a local test
+            https://khj-backend.onrender.com (Render). For a local test
             backend use e.g. http://192.168.0.10:8000.
             The device sends PATCH <URL>/api/v1/state/<device ID>.
 
@@ -34,6 +72,14 @@ menu "K.H.J Dryer Monitor"
         help
             Key issued by the backend for this device
             (POST /api/v1/admin/devices/<id>/key or scripts/manage.py rotate-key).
+
+    config KHJ_CURRENT_SENSOR_ENABLED
+        bool "Use the current sensor (SCT-013-030)"
+        default y
+        help
+            When disabled, the current sensor is not read and the dryer is judged by
+            vibration alone (vibration counts as current too). Use this for a demo while
+            the current sensor wiring is unreliable.
 
     config KHJ_CURRENT_ADC_CHANNEL
         int "Current sensor ADC1 channel"
@@ -77,9 +123,11 @@ menu "K.H.J Dryer Monitor"
     config KHJ_CURRENT_THRESHOLD_MA
         int "Current detection threshold (mA RMS)"
         range 0 30000
-        default 500
+        default 2000
         help
             Current at or above this value counts as "current detected".
+            Idle noise of the SCT-013-030 + bias circuit is about 0.4-0.5 A and the
+            dryer draws about 4 A at start and 10 A while running, so 2 A sits between them.
             Calibrate on the real dryer.
 
     config KHJ_VIBRATION_THRESHOLD_MG
@@ -107,6 +155,26 @@ menu "K.H.J Dryer Monitor"
         help
             After this long without current+vibration the device reports
             'not_used'. The server then judges completed/stopped by run time.
+
+    config KHJ_DEMO_BUTTON_GPIO
+        int "Demo button GPIO (-1: off)"
+        range -1 39
+        default 0
+        help
+            For demos. Short press: report 'used' if the dryer is idle, or
+            'not_used' if it is running, regardless of the sensors. Hold 2 s:
+            go back to sensor-only judgement. A manual stop also ends by itself
+            once the sensors read idle. GPIO0 is the BOOT button on most ESP32
+            dev boards (active low, internal pull-up).
+
+    config KHJ_STATUS_LED_GPIO
+        int "Status LED GPIO (-1: off)"
+        range -1 33
+        default 2
+        help
+            On = used, slow blink = paused, fast blink = sensor error,
+            off = not used. GPIO2 is the on-board LED of ESP32 DevKit V1
+            boards; DevKitC boards have no user LED (wire one or set -1).
 
     config KHJ_NTP_SERVER
         string "NTP server"

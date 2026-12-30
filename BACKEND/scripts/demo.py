@@ -176,7 +176,8 @@ def seed(args) -> None:
             if not SERVER:  # 학교 서버에서는 실제 센서의 키를 바꾸지 않는다.
                 keys[spot.device_id] = issue_device_key(device)
         db.flush()
-        ids = [spot.device_id for spot in DRYERS]
+        real = real_sensors(db)  # 실제 ESP32가 보내는 건조기는 상태·기록을 그대로 둔다.
+        ids = [spot.device_id for spot in DRYERS if spot.device_id not in real]
 
         # 2) 시연 계정
         student = upsert_user(db, *STUDENT, args.password)
@@ -192,10 +193,13 @@ def seed(args) -> None:
         db.flush()
 
         def log(device_id, state, at):
-            db.add(State_log(device_id=device_id, state=state, created_at=at))
+            if device_id not in real:
+                db.add(State_log(device_id=device_id, state=state, created_at=at))
 
         def place(name, state, at, **extra):
             device_id = LABELS[name]
+            if device_id in real:
+                return
             db.add(State(device_id=device_id, state=state, updated_at=at, last_seen_at=now, **extra))
 
         minutes = lambda m: now - timedelta(minutes=m)  # noqa: E731
@@ -255,6 +259,8 @@ def seed(args) -> None:
     print("  돌아가는 중: " + ", ".join(sorted(running)))
     print("  끝남: 1-M3 건조 완료(10분 전), 1-M4 작동 중단(30분 전)")
     print(f"  점검 중: {UNAVAILABLE}, 센서 오류: {SENSOR_ERROR}")
+    if real:
+        print("  실제 센서(장치 키 있음)는 그대로 뒀어요: " + ", ".join(label(d) for d in sorted(real)))
     print("  시연 학생이 1-M6에 알림을 신청해 두었어요. run을 켜면 약 3~4분 뒤 '건조 완료' 알림이 와요.")
     if not SERVER:
         print(f"  장치 키: {KEYS_FILE.relative_to(ROOT)} (로컬 전용, git에 들어가지 않음)")
@@ -262,9 +268,20 @@ def seed(args) -> None:
 
 # ── 서버에 장치 상태 보내기(ESP32 흉내) ───────────────────────────────────
 
+def real_sensors(db) -> set[str]:
+    """학교 서버에서 장치 키가 있는 건조기 = 실제 ESP32가 붙은 건조기. 시연 스크립트는 상태를 건드리지 않는다."""
+    if not SERVER:
+        return set()
+    return set(db.scalars(select(Devices.device_id).where(Devices.device_key_hash.is_not(None))))
+
+
 def load_keys() -> dict[str, str]:
-    if SERVER:  # 서버 모드는 키 없이 서버 코드를 직접 부른다. 건조기 목록만 쓴다.
-        return {spot.device_id: "" for spot in DRYERS}
+    if SERVER:  # 서버 모드는 키 없이 서버 코드를 직접 부른다. 건조기 목록만 쓰고, 실제 센서는 뺀다.
+        with SessionLocal() as db:
+            real = real_sensors(db)
+        if real:
+            print("실제 센서가 붙은 건조기는 건드리지 않아요: " + ", ".join(label(d) for d in sorted(real)))
+        return {spot.device_id: "" for spot in DRYERS if spot.device_id not in real}
     if not KEYS_FILE.is_file():
         raise SystemExit("장치 키가 없습니다. 먼저 python scripts/demo.py seed를 실행하세요.")
     return json.loads(KEYS_FILE.read_text(encoding="utf-8"))

@@ -1,6 +1,6 @@
 # K.H.J 건조기 알림 (Flutter 앱)
 
-기숙사 건조기 현황을 확인하고 완료 알림을 받는 앱입니다. 백엔드(학교 xquare 서버 `https://khj.dsmhs.kr`)와 연결되어 실제 데이터로 동작합니다. Android를 기준으로 하며 푸시(FCM)는 Android만 지원합니다.
+기숙사 건조기 현황을 확인하고 완료 알림을 받는 앱입니다. 백엔드(Render `https://khj-backend.onrender.com`)와 연결되어 실제 데이터로 동작합니다. Android를 기준으로 하며 푸시(FCM)는 Android만 지원합니다.
 
 ## 연결된 기능
 

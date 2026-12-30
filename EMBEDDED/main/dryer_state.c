@@ -89,6 +89,29 @@ dryer_state_t dryer_tracker_update(dryer_tracker_t *t, bool current_on, bool vib
     return t->state;
 }
 
+dryer_manual_t dryer_manual_press(dryer_state_t shown)
+{
+    return shown == DRYER_USED || shown == DRYER_PAUSED ? DRYER_MANUAL_STOP : DRYER_MANUAL_RUN;
+}
+
+dryer_state_t dryer_manual_apply(dryer_manual_t *manual, dryer_state_t sensor_state)
+{
+    switch (*manual) {
+    case DRYER_MANUAL_RUN:
+        return DRYER_USED;
+    case DRYER_MANUAL_STOP:
+        // 건조기가 아직 흔들리는 중이면 정지를 유지하고, 센서도 멈췄다고 보면 자동으로 돌아간다.
+        // 센서 오류일 때도 정지를 유지한다(버튼만으로 시연할 때 '오류'로 바뀌지 않게).
+        if (sensor_state == DRYER_NOT_USED) {
+            *manual = DRYER_MANUAL_NONE;
+        }
+        return DRYER_NOT_USED;
+    case DRYER_MANUAL_NONE:
+    default:
+        return sensor_state;
+    }
+}
+
 const char *dryer_state_name(dryer_state_t state)
 {
     switch (state) {
