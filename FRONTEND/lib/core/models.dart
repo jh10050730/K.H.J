@@ -124,7 +124,7 @@ class Notice {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  /// 공지 사진의 서버 경로(예: /api/v1/notices/<id>/image?v=...). 사진이 없으면 null.
+  /// 공지 사진의 서버 경로(예: `/api/v1/notices/<id>/image?v=...`). 사진이 없으면 null.
   final String? imageUrl;
 }
 

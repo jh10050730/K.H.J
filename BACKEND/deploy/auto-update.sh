@@ -12,7 +12,7 @@
 #   (crontab -l 2>/dev/null | grep -v khj-backend/auto-update.sh; echo '*/5 * * * * /srv/khj-backend/auto-update.sh >> /var/log/khj-auto-update.log 2>&1') | crontab -
 # 기록 보기: tail -n 20 /var/log/khj-auto-update.log ; cat /srv/khj-backend/.last-check
 # 실패한 버전을 다시 시도: rm -f /srv/khj-backend/.failed-sha
-# 배포된 버전은 밖에서도 보인다: curl https://khj.dsmhs.kr/health  → "version"
+# 배포된 버전은 밖에서도 보인다: curl https://khj-backend.onrender.com/health  → "version"
 
 set -u
 REPO="jh10050730/K.H.J"

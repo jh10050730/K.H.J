@@ -8,6 +8,7 @@ on:
     paths:
       - "BACKEND/**"
       - ".github/workflows/backend.yml"
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -33,6 +34,7 @@ jobs:
         working-directory: BACKEND
         run: python -m pytest -q
       - name: Mark as deployable
+        if: github.event_name != 'pull_request'
         # 배포 브랜치에 VERSION(main 커밋 번호)을 넣는다. 서버는 이 파일로 새 버전을 알아채고,
         # /health의 version으로 밖에서도 배포된 버전을 확인할 수 있다.
         run: |

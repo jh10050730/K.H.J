@@ -26,7 +26,7 @@ void main() {
     });
 
     test('한글이 없는 단어는 건드리지 않는다', () {
-      expect(keepWords('https://khj.dsmhs.kr abc'), 'https://khj.dsmhs.kr abc');
+      expect(keepWords('https://khj-backend.onrender.com abc'), 'https://khj-backend.onrender.com abc');
       expect(keepWords(''), '');
     });
   });

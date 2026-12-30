@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jhy_flutter_app/core/api_client.dart';
 import 'package:jhy_flutter_app/screens/auth_screens.dart';
-import 'package:jhy_flutter_app/widgets.dart';
 
 import 'support/fake_auth.dart';
 import 'support/test_app.dart';

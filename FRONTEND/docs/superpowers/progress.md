@@ -1,3 +1,5 @@
+> 2026-12-30 현재 기준: 운영 기본 주소는 Render `https://khj-backend.onrender.com`이며 남자 세탁실 26자리 ID가 매핑돼 있습니다(실제 등록/설치와 구별). 여자 세탁실·센서 보정·실기기 인수는 이번 범위에서 제외합니다. 미지원 재알림/방해 금지/소리/진동 조작은 제거하고 안내로 대체했습니다. Android 서명 APK/GitHub 릴리스, 구독 1명, 푸시 탭 갱신 동작을 유지합니다. 아래 과거 기록의 옛 서버·demo-01 한 대·없는 API·Git 미사용 설명은 당시 이력이며 현재 명세가 아닙니다. 최신 범위는 FRONTEND/README.md와 docs/backend-issues.md를 따릅니다.
+
 # SDD ledger — plan: docs/superpowers/plans/2026-12-02-backend-integration.md
 Pre-flight: Task 3 consumes Task1 ApiClient/models + Task2 layout; Task4 Session consumes Task1; Task9 PushService consumes Task1+Task4 hooks. No conflicts found.
 Ruling: no git repo, so no worktree/commits/task-start scripts; progress tracked in this file — user project is not under git; cost if wrong: none (no history to roll back).

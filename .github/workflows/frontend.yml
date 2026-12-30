@@ -11,6 +11,10 @@ on:
     paths:
       - "FRONTEND/**"
       - ".github/workflows/frontend.yml"
+  pull_request:
+    paths:
+      - "FRONTEND/**"
+      - ".github/workflows/frontend.yml"
   workflow_dispatch:
 
 concurrency:
@@ -32,6 +36,8 @@ jobs:
           flutter-version: 3.50.1
           cache: true
       - run: flutter pub get
+      - name: Analyze
+        run: dart analyze lib test
       - name: Test
         run: flutter test
       - name: Phone screenshots
