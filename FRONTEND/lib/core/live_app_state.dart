@@ -84,10 +84,9 @@ class LiveAppState extends ChangeNotifier {
   LiveAppState({
     required this.repo,
     required this.prefs,
-    Map<String, String> deviceIds = kDeviceIds,
+    this._deviceIds = kDeviceIds,
     DateTime Function()? now,
-  }) : _deviceIds = deviceIds,
-       _now = now ?? DateTime.now {
+  }) : _now = now ?? DateTime.now {
     for (final id in prefs.getStringList(_kSubscribed) ?? const <String>[]) {
       final dryer = _dryerFor(id);
       if (dryer != null) alerts.add(dryer);

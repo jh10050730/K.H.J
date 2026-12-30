@@ -1,3 +1,5 @@
+> 2026-12-30 현재 기준: 운영 기본 주소는 Render `https://khj-backend.onrender.com`이며 남자 세탁실 26자리 ID가 매핑돼 있습니다(실제 등록/설치와 구별). 여자 세탁실·센서 보정·실기기 인수는 이번 범위에서 제외합니다. 미지원 재알림/방해 금지/소리/진동 조작은 제거하고 안내로 대체했습니다. Android 서명 APK/GitHub 릴리스, 구독 1명, 푸시 탭 갱신 동작을 유지합니다. 아래 과거 기록의 옛 서버·demo-01 한 대·없는 API·Git 미사용 설명은 당시 이력이며 현재 명세가 아닙니다. 최신 범위는 FRONTEND/README.md와 docs/backend-issues.md를 따릅니다.
+
 # Design QA — J.H.Y Flutter
 
 ## Target
@@ -35,4 +37,4 @@
 
 ## Final result
 
-Passed.
+과거 검증 결과는 Passed. 현재 통합의 로컬 검증은 단위/위젯 테스트와 정적 분석이며, APK/iOS/펌웨어 빌드는 CI에서 확인합니다. 최신 실기기 시각 검증을 수행했다는 뜻은 아닙니다.

@@ -139,7 +139,11 @@ Divider accountDivider(BuildContext context) => Divider(
 );
 
 class AccountHeading extends StatelessWidget {
-  const AccountHeading({required this.title, required this.description});
+  const AccountHeading({
+    super.key,
+    required this.title,
+    required this.description,
+  });
 
   final String title;
   final String description;
@@ -171,7 +175,7 @@ class AccountHeading extends StatelessWidget {
 }
 
 class AccountCard extends StatelessWidget {
-  const AccountCard({required this.child});
+  const AccountCard({super.key, required this.child});
 
   final Widget child;
 
@@ -310,7 +314,7 @@ class _Stat extends StatelessWidget {
 }
 
 class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.label);
+  const SectionLabel(this.label, {super.key});
 
   final String label;
 
@@ -574,89 +578,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                           ),
-                          accountDivider(context),
-                          _SettingSwitch(
-                            title: '알람음',
-                            subtitle: '시스템 알림 소리는 기기 설정에서 변경해요',
-                            value: widget.userState.notificationSound,
-                            onChanged: (value) => setState(
-                              () =>
-                                  widget.userState.setNotificationSound(value),
-                            ),
-                          ),
-                          accountDivider(context),
-                          _SettingSwitch(
-                            title: '진동',
-                            subtitle: '시스템 알림 진동은 기기 설정에서 변경해요',
-                            value: widget.userState.vibration,
-                            onChanged: (value) => setState(
-                              () => widget.userState.setVibration(value),
-                            ),
-                          ),
-                          accountDivider(context),
-                          _SettingSwitch(
-                            title: '방해 금지 시간',
-                            subtitle: '선택은 저장되며 알림에는 아직 적용되지 않아요',
-                            value: widget.userState.quietHours,
-                            onChanged: (value) => setState(
-                              () => widget.userState.setQuietHours(value),
-                            ),
-                          ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  const SectionLabel('알림 타이밍'),
-                  const SizedBox(height: 10),
-                  JhyEntranceRow(
-                    index: 2,
-                    child: AccountCard(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Text(
-                              '재알림',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${widget.userState.reminderMinutes}분으로 저장 · 재알림 미지원',
-                              style: TextStyle(
-                                color: context.jhy.muted,
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final minute in const [3, 5, 10])
-                                  SettingChip(
-                                    tapKey: Key('reminderChip$minute'),
-                                    label: '$minute분',
-                                    semanticsLabel: '재알림 $minute분',
-                                    selected:
-                                        widget.userState.reminderMinutes ==
-                                        minute,
-                                    onTap: () => setState(
-                                      () => widget.userState.setReminderMinutes(
-                                        minute,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '소리·진동은 Android 알림 설정에서 변경해 주세요. '
+                    '재알림·방해 금지 시간은 준비 중이에요.',
+                    style: TextStyle(color: context.jhy.muted, fontSize: 12),
                   ),
                 ],
                 const SizedBox(height: 24),
@@ -722,6 +652,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 class SettingChip extends StatelessWidget {
   const SettingChip({
+    super.key,
     required this.tapKey,
     required this.label,
     this.semanticsLabel,

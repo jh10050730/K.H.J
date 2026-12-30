@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jhy_flutter_app/core/api_client.dart';
 import 'package:jhy_flutter_app/screens/auth_screens.dart';
-import 'package:jhy_flutter_app/widgets.dart';
 
 import 'support/fake_auth.dart';
 import 'support/test_app.dart';
@@ -114,13 +113,13 @@ void main() {
       final title = tester.getRect(find.text('건조기 현황'));
       expect(title.left, greaterThan(0));
       expect(title.right, lessThan(size.width));
-      if (size.width <= 430) {
-        // 폰에서는 양옆 여백 없이 꽉 찬다: 제목 왼쪽 16 단위가 폭에 비례한다.
-        final scale = DesignCanvas.scaleFor(size.width);
-        if (size.height / scale >= 808 - DesignCanvas.heightSlack) {
-          expect(title.left, closeTo(16 * scale, 1.5));
-        }
-      }
+      // 반응형: 제목은 화면 크기와 관계없이 왼쪽 여백 16(태블릿은 가운데 480 폭 안에서 16).
+      final left = (size.width - math.min(size.width, 480.0)) / 2;
+      expect(title.left, closeTo(left + 16, 1));
+      // 지도는 화면 안에 들어가고, 아래 메뉴와 겹치지 않는다.
+      final map = tester.getRect(find.byKey(const Key('homeMapArea')));
+      expect(map.right, lessThanOrEqualTo(size.width + .5));
+      expect(map.width, greaterThan(200));
       await tester.tap(find.bySemanticsLabel('공지 및 알림'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

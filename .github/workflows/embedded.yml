@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, 'ci/**']
     paths: ['EMBEDDED/**', '.github/workflows/embedded.yml']
+  pull_request:
   workflow_dispatch:
 
 jobs:

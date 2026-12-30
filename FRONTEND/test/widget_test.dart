@@ -458,7 +458,7 @@ void main() {
       await closeApp(tester, app);
     });
 
-    testWidgets('프로필은 서버 값이고, 설정 변경은 기기에 저장된다', (tester) async {
+    testWidgets('프로필은 서버 값이고, 미지원 알림 설정은 조작할 수 없다', (tester) async {
       final repo = FakeRepository()
         ..deviceList = [device('demo-01')]
         ..favoriteList = [device('demo-01')];
@@ -471,12 +471,11 @@ void main() {
       expect(find.text('M - 1'), findsOneWidget);
 
       await openSettings(tester);
-      expect(find.text('3분으로 저장 · 재알림 미지원'), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const Key('reminderChip10')));
-      await tester.tap(find.byKey(const Key('reminderChip10')));
-      await tester.pumpAndSettle();
-      expect(find.text('10분으로 저장 · 재알림 미지원'), findsOneWidget);
-      expect(app.state.reminderMinutes, 10);
+      expect(find.textContaining('재알림·방해 금지 시간은 준비 중'), findsOneWidget);
+      expect(find.byKey(const Key('reminderChip10')), findsNothing);
+      expect(find.text('알람음'), findsNothing);
+      expect(find.text('진동'), findsNothing);
+      expect(app.state.reminderMinutes, 3);
       await tester.tap(find.byTooltip('뒤로 가기'));
       await tester.pumpAndSettle();
       expect(find.text('MY'), findsOneWidget);
@@ -507,14 +506,6 @@ void main() {
         isFalse,
       );
       expect(app.state.completeNotifications, isFalse);
-
-      for (final minutes in [5, 10, 3]) {
-        final chip = find.byKey(Key('reminderChip$minutes'));
-        await tester.ensureVisible(chip);
-        await tester.tap(chip);
-        await tester.pumpAndSettle();
-        expect(app.state.reminderMinutes, minutes);
-      }
 
       final version = find.byKey(const Key('appVersion'));
       await tester.ensureVisible(version);

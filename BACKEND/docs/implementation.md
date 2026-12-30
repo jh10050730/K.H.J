@@ -31,4 +31,4 @@
 - `users`에는 로그인 잠금용 `failed_login_count`, `locked_until`이 있고 `number`(학번)는 유니크이다.
 - 공지와 문의에 `notice`, `inquiry`를 사용한다.
 
-신규 스키마는 [MySQL DDL](../database/schema.sql)로 설치할 수 있다. 이미 운영 중인 이전 스키마는 [001](../database/migrations/001_erd_favorite_login_lock.sql), [002](../database/migrations/002_device_key.sql), [003](../database/migrations/003_push_token.sql), [004](../database/migrations/004_notification.sql), [005](../database/migrations/005_notification_read.sql) 마이그레이션을 순서대로 적용한 뒤 `scripts/db.py check`로 확인한다. 빈 개발 스키마 초기화, 로컬 실행과 테스트 방법은 [README](../README.md)를 참조한다.
+신규 스키마는 [MySQL DDL](../database/schema.sql)로 설치할 수 있다. 이미 운영 중인 이전 스키마는 [001](../database/migrations/001_erd_favorite_login_lock.sql), [002](../database/migrations/002_device_key.sql), [003](../database/migrations/003_push_token.sql), [004](../database/migrations/004_notification.sql), [005](../database/migrations/005_notification_read.sql), [006](../database/migrations/006_user_gender.sql), [007](../database/migrations/007_notice_image.sql) 마이그레이션을 순서대로 적용한 뒤 `scripts/db.py check`로 확인한다. 빈 개발 스키마 초기화, 로컬 실행과 테스트 방법은 [README](../README.md)를 참조한다.

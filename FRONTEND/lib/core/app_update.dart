@@ -57,11 +57,14 @@ class AppUpdater {
       for (final item in response.data ?? const []) {
         final release = AppRelease.fromJson(item as Map<String, dynamic>);
         if (release == null) continue;
-        if (best == null || compareVersions(release.version, best.version) > 0)
+        if (best == null ||
+            compareVersions(release.version, best.version) > 0) {
           best = release;
+        }
       }
-      if (best == null || compareVersions(best.version, current) <= 0)
+      if (best == null || compareVersions(best.version, current) <= 0) {
         return null;
+      }
       return best;
     } catch (_) {
       return null;
